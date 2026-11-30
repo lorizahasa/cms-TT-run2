@@ -45,10 +45,44 @@ Selection/configuration extraction
 ----------------------------------
 AnalysisConfig, MuonBranches, MuonSelector and MuonCorrector separate branch
 access, selection and calibration evaluation. JSON holds configurable data;
-typed C++ contains the algorithms. The first extraction intentionally keeps
-the signed impact-parameter comparisons until a separate measured fix.
+typed C++ contains the algorithms. The first extraction intentionally kept
+the signed impact-parameter comparisons for an unchanged-physics checkpoint
+(commit 919c53a). The separate correction is documented in NT005 below.
 Comparison records are local in local_runs/muon_srp_2016Post_20261130/.
 Measured extraction result: all 11 2016Post cases have identical input
 identities, selected entries, output schemas, cutflow histograms and all
 saved branch fingerprints (179 branches for MC; 128 for data). This covers
 977,608 processed skim entries across the nominal and variation cases.
+
+NT005 -- Signed muon impact-parameter comparisons
+Previous behavior: dxy < 0.2 cm and dz < 0.5 cm also accept negative values
+whose magnitudes exceed these limits.
+Fix: require abs(dxy) < 0.2 cm and abs(dz) < 0.5 cm for prompt muons.
+The threshold values, strict inequalities and other requirements are unchanged.
+This intentionally changes selection physics, separately from the extraction.
+
+Measured selected-event counts in the saved 2016Post comparison subsets:
+Case                                      Before   After   Change
+spin-1/2 signal, 800 GeV, nominal            12247   12246     -1
+spin-3/2 signal, 800 GeV, nominal            13745   13741     -4
+ttbar semileptonic, nominal                 58891   58889     -2
+ttgamma single-lepton, nominal              51435   51432     -3
+ZZ, nominal                                34354   34353     -1
+SingleMuon data, nominal                    23661   23659     -2
+SingleElectron data, nominal                11793   11793      0
+spin-1/2 signal, 800 GeV, JEC Total up       12245   12244     -1
+spin-1/2 signal, 800 GeV, JEC Total down     12241   12240     -1
+spin-1/2 signal, 800 GeV, JER up             12247   12246     -1
+spin-1/2 signal, 800 GeV, JER down           12247   12246     -1
+
+All 11 runs completed. These are first-entry comparison subsets of roughly
+80,000--100,000 processed skim events per case, not full-production yields.
+The largest relative reduction in the selected count is 0.0291% (spin-3/2).
+After alignment by run/luminosity block/event, no new events are selected
+and every saved branch is identical for all retained events in all 11 cases.
+Electron-channel selected counts are unchanged in every case.
+No full Run 2 efficiency, yield or sensitivity change is inferred.
+Focused checks: 14 selection edge cases and 420 era/eta/pT/variation SF
+comparisons pass with the corrected selection.
+Detailed event identities and branch comparisons are recorded locally in
+local_runs/muon_srp_2016Post_20261130/impact_parameter_fix/fix_effects.json.

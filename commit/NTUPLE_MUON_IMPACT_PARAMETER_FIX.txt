@@ -1,0 +1,21 @@
+Correct signed muon impact-parameter cuts
+
+Require absolute transverse and longitudinal impact parameters for prompt
+muons: abs(dxy) < 0.2 cm and abs(dz) < 0.5 cm. Previously, large negative
+values could pass the signed comparisons. No thresholds or other selection
+requirements change.
+
+Keep this physics correction separate from the muon SRP extraction, whose
+11 saved 2016Post comparisons matched the compatibility reference exactly.
+
+All 11 corrected runs completed. The nominal selected counts decrease by
+1 and 4 events for the two 800 GeV signal spins, 2 for semileptonic ttbar,
+3 for single-lepton ttgamma, 1 for ZZ and 2 for SingleMuon data; SingleElectron
+data is unchanged. Each of the four signal JEC/JER variations loses one event.
+The largest relative selected-count change is 0.0291%. These comparison
+subsets do not establish a full-production or final-sensitivity effect.
+Aligning event identities confirms no added events, unchanged electron
+counts and identical saved branches on all retained events in every case.
+
+See Ntuple_Skim/fixed_bug.txt, entry NT005, for counts and local comparison
+record locations. Original reference outputs remain available locally.
