@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "eras": {
+    "2016Pre": {
+      "identification": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2016_UL_HIPM_ID.root", "histogram": "NUM_HighPtID_DEN_TrackerMuons_abseta_pt"},
+      "isolation": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2016_UL_HIPM_ISO.root", "histogram": "NUM_TightRelTkIso_DEN_HighPtIDandIPCut_abseta_pt"},
+      "trigger": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2016_UL_HIPM_SingleMuonTriggers.root", "histogram": "NUM_Mu50_or_TkMu50_DEN_CutBasedIdGlobalHighPt_and_TkIsoLoose_abseta_pt"}
+    },
+    "2016Post": {
+      "identification": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2016_UL_ID.root", "histogram": "NUM_HighPtID_DEN_TrackerMuons_abseta_pt"},
+      "isolation": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2016_UL_ISO.root", "histogram": "NUM_TightRelTkIso_DEN_HighPtIDandIPCut_abseta_pt"},
+      "trigger": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2016_UL_SingleMuonTriggers.root", "histogram": "NUM_Mu50_or_TkMu50_DEN_CutBasedIdGlobalHighPt_and_TkIsoLoose_abseta_pt"}
+    },
+    "2017": {
+      "identification": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2017_UL_ID.root", "histogram": "NUM_HighPtID_DEN_TrackerMuons_abseta_pt"},
+      "isolation": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2017_UL_ISO.root", "histogram": "NUM_TightRelTkIso_DEN_HighPtIDandIPCut_abseta_pt"},
+      "trigger": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2017_UL_SingleMuonTriggers.root", "histogram": "NUM_Mu50_or_OldMu100_or_TkMu100_DEN_CutBasedIdGlobalHighPt_and_TkIsoLoose_abseta_pt"}
+    },
+    "2018": {
+      "identification": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2018_UL_ID.root", "histogram": "NUM_HighPtID_DEN_TrackerMuons_abseta_pt"},
+      "isolation": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2018_UL_ISO.root", "histogram": "NUM_TightRelTkIso_DEN_HighPtIDandIPCut_abseta_pt"},
+      "trigger": {"file": "weight/MuSF/Efficiencies_muon_generalTracks_Z_Run2018_UL_SingleMuonTriggers.root", "histogram": "NUM_Mu50_or_OldMu100_or_TkMu100_DEN_CutBasedIdGlobalHighPt_and_TkIsoLoose_abseta_pt"}
+    }
+  }
+}

@@ -12,6 +12,8 @@
 #include "EventTree.h"
 #include "Utils.h"
 #include "TRandom3.h"
+#include "MuonSelector.h"
+#include <memory>
 #include <bitset>
 #include <random>
 
@@ -106,8 +108,10 @@ public:
 
     /// Initialize the jet energy resolution (JER) corrections.
     void initJER(cRef jerRefSF, cRef jerRefSF8, cRef jerRefReso, cRef jerRefReso8);
+    void configureMuonSelection(const MuonSelectionConfig& config);
 
 private:
+    std::unique_ptr<MuonSelector> muonSelector_;
     // Pointer to the event tree (set in processObjects)
     EventTree* tree;
 

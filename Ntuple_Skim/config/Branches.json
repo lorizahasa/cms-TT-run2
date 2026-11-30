@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "muon": {
+    "count": {"name": "nMuon", "required": true},
+    "charge": {"name": "Muon_charge", "required": true},
+    "pt": {"name": "Muon_pt", "required": true},
+    "eta": {"name": "Muon_eta", "required": true},
+    "phi": {"name": "Muon_phi", "required": true},
+    "mass": {"name": "Muon_mass", "required": true},
+    "medium_id": {"name": "Muon_mediumId", "required": true},
+    "tight_id": {"name": "Muon_tightId", "required": true},
+    "high_pt_id": {"name": "Muon_highPtId", "required": true},
+    "high_purity": {"name": "Muon_highPurity", "required": true},
+    "tk_iso_id": {"name": "Muon_tkIsoId", "required": true},
+    "pf_rel_iso": {"name": "Muon_pfRelIso04_all", "required": true},
+    "tk_rel_iso": {"name": "Muon_tkRelIso", "required": true},
+    "is_pf": {"name": "Muon_isPFcand", "required": true},
+    "is_global": {"name": "Muon_isGlobal", "required": true},
+    "is_tracker": {"name": "Muon_isTracker", "required": true},
+    "dxy": {"name": "Muon_dxy", "required": true},
+    "dz": {"name": "Muon_dz", "required": true}
+  }
+}

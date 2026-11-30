@@ -96,45 +96,17 @@ void Selector::clearVectors() {
     dRJetAK8.clear();
 }
 
+void Selector::configureMuonSelection(const MuonSelectionConfig& config) {
+    muonSelector_ = std::make_unique<MuonSelector>(config);
+}
+
 void Selector::filterMuons() {
+    if (!muonSelector_) throw std::logic_error("MuonSelector has not been configured");
+    auto selected = muonSelector_->select(tree->muonBranches().view());
+    muons = std::move(selected.prompt);
+    muonsLoose = std::move(selected.loose);
     if (tree->event_ == printEvent) {
-        std::cout << "Found Event, Starting Muons" << std::endl;
-        std::cout << " nMu = " << tree->nMuon_ << std::endl;
-    }
-    for (UInt_t m = 0; m < tree->nMuon_; ++m) {
-        double eta = tree->muEta_[m];
-        double pt  = tree->muPt_[m];
-        // Loose muon selection
-        bool looseMuonID = tree->muIsPFMuon_[m] && (tree->muIsTracker_[m] || tree->muIsGlobal_[m]);
-        bool passLoose   = (pt >= 30.0 &&
-                            std::abs(eta) <= 2.4 &&
-                            looseMuonID &&
-                            (int)tree->muTkIsoId_[m] == 1);
-
-        // Prompt (medium) muon selection for pt > 55 GeV
-        bool passPrompt = false;
-        if (pt >= 55.0) {
-            passPrompt = (std::abs(eta) <= 2.4 &&
-                          (int)tree->muTkIsoId_[m] == 2 && // 2 for tight (medium)
-                          tree->muHighPurity_[m] &&
-                          (int)tree->muHighPtId_[m] == 2 &&
-                          tree->muDxy_[m] < 0.2 &&
-                          tree->muDz_[m] < 0.5);
-        }
-        if (passPrompt)
-            muons.push_back(m);
-        else if (passLoose)
-            muonsLoose.push_back(m);
-
-        if (tree->event_ == printEvent) {
-            std::cout << "-- Muon " << m
-                      << " passPrompt = " << passPrompt
-                      << " passLoose = "  << passLoose
-                      << " pt = "         << pt
-                      << " eta = "        << eta
-                      << " looseID = "    << looseMuonID
-                      << std::endl;
-        }
+        std::cout << "Muon prompt/loose selection: " << muons.size() << "/" << muonsLoose.size() << std::endl;
     }
 }
 

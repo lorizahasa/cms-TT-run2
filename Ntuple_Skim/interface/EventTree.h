@@ -6,16 +6,22 @@
 #include<TChain.h>
 
 #include<vector>
+#include <memory>
+#include "AnalysisConfig.h"
+
+class MuonBranches;
 
 using namespace std;
 const Int_t maxP = 600;
 
 class EventTree{
  public:
-    EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames);
+    EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames,
+              const MuonBranchConfig& muonConfig);
     ~EventTree();
     Long64_t GetEntries();
     Int_t GetEntry(Long64_t entry);
+    const MuonBranches& muonBranches() const;
     
     TChain* chain;
     
@@ -183,6 +189,8 @@ class EventTree{
     Float_t         fatJetMuIdx_[200];
     Int_t           fatJetGenJetAK8Idx_[200];
     Float_t  rho_;
+private:
+    std::unique_ptr<MuonBranches> muonBranches_;
     
 
 };

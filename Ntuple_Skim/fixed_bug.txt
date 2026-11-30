@@ -1,0 +1,54 @@
+Ntuple changes and measured bug-fix effects
+==========================================
+
+Scope: revamp branch. Keep mechanical restructuring separate from changes
+to physics behavior. Results below concern the saved comparison samples,
+not an extrapolation to the full analysis or its sensitivity.
+
+NT001 -- Obsolete trigger branches
+Previous behavior: request passTrigMu/passTrigEle and individual HLT branches
+which are no longer part of the cleaned skim contract.
+Fix: use only passTrigMuTable9/passTrigEleTable9 for nominal preselection.
+Effect: missing-trigger errors removed; nominal trigger decisions preserved.
+Reference: compatibility baseline commit 86cf7f1.
+
+NT002 -- Missing trigger-study histograms caused a crash
+Previous behavior: dereference hAll_MuTrig and five related missing histograms
+after filling the output tree, leaving an incomplete ROOT file.
+Fix: remove their obsolete input/merge/output code; retain useful cutflows.
+Effect: the local 2017 test completed with the same 27,246 selected events.
+The later 2016Post reference set contains 11 complete output files. The old
+34.75 s crashed run and new 37.06 s complete run are not a speed comparison.
+Reference: compatibility baseline commit 86cf7f1; local reference records.
+
+NT003 -- Unsafe muon scale-factor histogram type and ownership
+Previous behavior: cast the actual TH2F calibration objects to TH2D pointers
+and leave the source ROOT files open.
+Fix: MuonCorrector checks the TH2 base type, detaches/owns each map and closes
+its input file. Both TH2F and TH2D are accepted without converting bin values.
+Measured effect: all 420 tested era/eta/pT/variation combinations reproduce
+the old total, ID, isolation and trigger values exactly. No new calibration,
+binning, uncertainty or extrapolation prescription is introduced.
+
+NT004 -- Muon input schema and count were unchecked
+Previous behavior: missing/mismatched muon fields could continue after ROOT
+errors; fixed-size muon payload arrays had no dedicated pre-read guard.
+Fix: MuonBranches validates required types/count shapes on each input-file
+transition and reads the muon count before the array payload. New component
+errors propagate to main and produce a nonzero exit. Constructor failure
+also releases the partially prepared input chain.
+Measured effect: valid/repeated/zero-muon entries pass; missing fields, wrong
+types, a bad second file and a 101-muon payload are rejected in local tests.
+The existing production muon multiplicity protection remains unchanged.
+
+Selection/configuration extraction
+----------------------------------
+AnalysisConfig, MuonBranches, MuonSelector and MuonCorrector separate branch
+access, selection and calibration evaluation. JSON holds configurable data;
+typed C++ contains the algorithms. The first extraction intentionally keeps
+the signed impact-parameter comparisons until a separate measured fix.
+Comparison records are local in local_runs/muon_srp_2016Post_20261130/.
+Measured extraction result: all 11 2016Post cases have identical input
+identities, selected entries, output schemas, cutflow histograms and all
+saved branch fingerprints (179 branches for MC; 128 for data). This covers
+977,608 processed skim entries across the nominal and variation cases.

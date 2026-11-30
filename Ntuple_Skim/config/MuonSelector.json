@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "prompt": {
+    "min_pt_GeV": 55.0,
+    "max_abs_eta": 2.4,
+    "high_pt_id": 2,
+    "tk_iso_id": 2,
+    "require_high_purity": true,
+    "max_abs_dxy_cm": 0.2,
+    "max_abs_dz_cm": 0.5
+  },
+  "loose": {
+    "min_pt_GeV": 30.0,
+    "max_abs_eta": 2.4,
+    "tk_iso_id": 1,
+    "require_pf_candidate": true,
+    "require_tracker_or_global": true
+  }
+}

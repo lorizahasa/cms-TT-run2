@@ -1,8 +1,11 @@
 #include<iostream>
 #include "../interface/EventTree.h"
+#include "../interface/MuonBranches.h"
 
-EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames){
-    chain = new TChain("Events");
+EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames,
+                     const MuonBranchConfig& muonConfig){
+    auto input = std::make_unique<TChain>("Events");
+    chain = input.get();
 
     isData_ = isData;
 
@@ -116,60 +119,8 @@ EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, ch
     chain->SetBranchAddress("Electron_mvaFall17V2Iso_WPL", &eleMVAFall17V2Iso_WPL_);
 
 
-    // muons
-    chain->SetBranchStatus("nMuon",1);
-    chain->SetBranchAddress("nMuon", &nMuon_);
-
-    chain->SetBranchStatus("Muon_charge",1);
-    chain->SetBranchAddress("Muon_charge", &muCharge_);
-	
-    chain->SetBranchStatus("Muon_pt",1);
-    chain->SetBranchAddress("Muon_pt", &muPt_);
-
-    chain->SetBranchStatus("Muon_eta",1);
-    chain->SetBranchAddress("Muon_eta", &muEta_);
-
-    chain->SetBranchStatus("Muon_phi",1);
-    chain->SetBranchAddress("Muon_phi", &muPhi_);
-
-    chain->SetBranchStatus("Muon_mass",1);
-    chain->SetBranchAddress("Muon_mass", &muMass_);
-
-    chain->SetBranchStatus("Muon_mediumId",1);
-    chain->SetBranchAddress("Muon_mediumId", &muMediumId_);
-
-    chain->SetBranchStatus("Muon_tightId",1);
-    chain->SetBranchAddress("Muon_tightId", &muTightId_);
-
-    chain->SetBranchStatus("Muon_highPtId",1);
-    chain->SetBranchAddress("Muon_highPtId", &muHighPtId_);
-    
-    chain->SetBranchStatus("Muon_highPurity",1);
-    chain->SetBranchAddress("Muon_highPurity", &muHighPurity_);
-
-    chain->SetBranchStatus("Muon_tkIsoId",1);
-    chain->SetBranchAddress("Muon_tkIsoId", &muTkIsoId_);
-
-    chain->SetBranchStatus("Muon_pfRelIso04_all",1);
-    chain->SetBranchAddress("Muon_pfRelIso04_all", &muPFRelIso_);
-
-    chain->SetBranchStatus("Muon_tkRelIso",1);
-    chain->SetBranchAddress("Muon_tkRelIso", &muTkRelIso_);
-
-    chain->SetBranchStatus("Muon_isPFcand",1);
-    chain->SetBranchAddress("Muon_isPFcand", &muIsPFMuon_);
-
-    chain->SetBranchStatus("Muon_isGlobal",1);
-    chain->SetBranchAddress("Muon_isGlobal", &muIsGlobal_);
-
-    chain->SetBranchStatus("Muon_isTracker",1);
-    chain->SetBranchAddress("Muon_isTracker", &muIsTracker_);
-
-    chain->SetBranchStatus("Muon_dxy",1);
-    chain->SetBranchAddress("Muon_dxy", &muDxy_);
-
-    chain->SetBranchStatus("Muon_dz",1);
-    chain->SetBranchAddress("Muon_dz", &muDz_);
+    muonBranches_ = std::make_unique<MuonBranches>(*this, muonConfig);
+    muonBranches_->bind(*chain);
 
     // jets
     chain->SetBranchStatus("nJet",1);
@@ -397,6 +348,7 @@ EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, ch
     chain->SetBranchStatus("L1PreFiringWeight_Up",1);
     chain->SetBranchAddress("L1PreFiringWeight_Up",&prefireUp_);
 
+    input.release(); // Successful construction transfers ownership to EventTree.
 }
 
 EventTree::~EventTree(){
@@ -409,6 +361,11 @@ Long64_t EventTree::GetEntries(){
 }
 
 Int_t EventTree::GetEntry(Long64_t entry){
+    muonBranches_->prepareEntry(*chain, entry);
     chain->GetEntry(entry);
     return chain->GetEntries();
+}
+
+const MuonBranches& EventTree::muonBranches() const {
+    return *muonBranches_;
 }

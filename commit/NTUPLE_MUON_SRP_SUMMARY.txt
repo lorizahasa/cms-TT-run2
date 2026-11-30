@@ -1,0 +1,16 @@
+Muon Ntuple components and JSON configuration
+
+- Introduce AnalysisConfig with nlohmann/json, typed settings and startup
+  checks; preserve all four era-specific muon calibration references.
+- Extract MuonBranches, MuonSelector and MuonCorrector into .cc/.h pairs.
+  Keep the existing event loop, other object selections and ROOT schema.
+- Move muon thresholds, ID codes, input names and calibration references
+  into config/. Keep ROOT types and physics algorithms in C++.
+- Check muon branches on file transitions and guard array capacity before
+  reading payloads. Own SF histograms through TH2 and close their files.
+- Propagate new component exceptions to main. Track build dependencies and
+  exclude generated comparison artifacts from Git.
+- Record existing compatibility fixes and new component checks in
+  Ntuple_Skim/fixed_bug.txt. Physics-changing corrections are separate.
+
+The complete 2016Post comparison set matches the frozen reference exactly.

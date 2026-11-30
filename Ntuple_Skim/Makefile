@@ -1,25 +1,32 @@
 
-ROOT_I=-I`root-config --incdir`
-ROOT_L=`root-config --libs`
-CORR_A=`correction config --cflags --ldflags --rpath`
-GCC=g++ -std=c++17
+ROOT_I := -I$(shell root-config --incdir)
+ROOT_L := $(shell root-config --libs)
+CORR_A := $(shell correction config --cflags --ldflags --rpath)
+JSON_I := -I$(shell scram tool tag json INCLUDE)
+CXX := g++
+CXXFLAGS := -std=c++17
+BUILD_FLAGS := $(CORR_A) $(ROOT_I) $(JSON_I) -D STANDALONE
 
-all:  src/JECvariation.o src/EventTree.o src/Selector.o src/EventPick.o makeNtuple
+# Keep the original build optimization level for the first physics comparison.
+OBJECTS := src/JECvariation.o src/EventTree.o src/Selector.o src/EventPick.o \
+           src/AnalysisConfig.o src/MuonBranches.o src/MuonSelector.o src/MuonCorrector.o
+LOCAL_HEADERS := $(wildcard interface/*.h)
 
-src/JECvariation.o: src/JECvariation.cpp interface/JECvariation.h
-	${GCC} -o src/JECvariation.o -c ${CORR_A} ${ROOT_L} ${ROOT_I}  src/JECvariation.cpp
+.PHONY: all clean
+all: makeNtuple
 
-src/EventTree.o: src/EventTree.cpp interface/EventTree.h
-	${GCC} -o src/EventTree.o -c ${ROOT_I} -D STANDALONE src/EventTree.cpp
+src/%.o: src/%.cpp
+	$(CXX) $(CXXFLAGS) $(BUILD_FLAGS) -MMD -MP -o $@ -c $<
 
-src/Selector.o: src/EventTree.o src/Selector.cpp interface/Selector.h
-	${GCC} -o src/Selector.o -c ${CORR_A} ${ROOT_L} ${ROOT_I} -D STANDALONE src/Selector.cpp
+src/%.o: src/%.cc
+	$(CXX) $(CXXFLAGS) $(BUILD_FLAGS) -MMD -MP -o $@ -c $<
 
-src/EventPick.o: src/Selector.o src/EventPick.cpp interface/EventPick.h
-	${GCC} -o src/EventPick.o -c ${CORR_A} ${ROOT_I}  -D STANDALONE src/EventPick.cpp 
+# These legacy translation units are still compiled at link time. Track all
+# local headers explicitly; their extraction into object files is a later step.
+makeNtuple: $(OBJECTS) makeNtuple.C src/OverlapRemove.cpp src/Utils.cc src/METzCalculator.cpp src/TopEventCombinatorics.cpp Makefile $(LOCAL_HEADERS)
+	$(CXX) $(CXXFLAGS) $(BUILD_FLAGS) -o $@ makeNtuple.C $(OBJECTS) src/OverlapRemove.cpp src/Utils.cc src/METzCalculator.cpp src/TopEventCombinatorics.cpp $(ROOT_L)
 
-#/cvmfs/cms.cern.ch/slc7_amd64_gcc10/external/py3-correctionlib/2.1.0-bc1f1a24613552be911056d8eb959866/lib/python3.9/site-packages/correctionlib/
-makeNtuple: src/Selector.o src/EventPick.o src/EventTree.o makeNtuple.C src/OverlapRemove.cpp interface/makeNtuple.h interface/ReaderLumiSF.h src/JECvariation.o src/TopEventCombinatorics.cpp interface/ReaderMuSF.h interface/ReaderEleSF.h interface/ReaderPhoSF.h
-	${GCC} -o makeNtuple ${CORR_A} ${ROOT_L} ${ROOT_I} -D STANDALONE makeNtuple.C src/EventTree.o src/EventPick.o src/Selector.o src/OverlapRemove.cpp src/Utils.cc src/JECvariation.o src/METzCalculator.cpp src/TopEventCombinatorics.cpp 
+-include $(OBJECTS:.o=.d)
+
 clean:
-	rm makeNtuple src/*.o 
+	rm -f makeNtuple makeNtuple.d src/*.o src/*.d

@@ -1,2 +1,6 @@
 /oldCert/
 /newCert/
+/local_runs/
+/reports/
+/*.d
+/src/*.d

@@ -36,7 +36,7 @@
 #include "TopEventCombinatorics.h"
 
 #include "ReaderLumiSF.h"
-#include "ReaderMuSF.h"
+#include "MuonCorrector.h"
 #include "ReaderEleSF.h"
 #include "ReaderPhoSF.h"
 #include "ReaderLumiMask.h"
@@ -74,7 +74,7 @@ class makeNtuple {
     bool applyqsquare;
 
     correction::Correction::Ref tTagRef; 
-    MuonSF* muSF;
+    std::unique_ptr<MuonCorrector> muCorrector_;
     ElectronSF* eleSF;
     LumiMask* lumiMask;
     PhotonSF* phoSF;

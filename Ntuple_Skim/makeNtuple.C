@@ -1,4 +1,5 @@
 #include "interface/makeNtuple.h"
+#include <cstdlib>
 #define makeNtuple_cxx
 
 bool runSystJES = false;
@@ -142,7 +143,9 @@ makeNtuple::makeNtuple(int ac, char** av)
 
     std::string year(av[1]);
     cout << "HERE: "<<year<< endl;          
-    tree = new EventTree(nFiles, false, year, !isMC, fileList);
+    const char* configDirectory = std::getenv("NTUPLE_CONFIG_DIR");
+    const auto config = AnalysisConfig::load(configDirectory ? configDirectory : "config", year);
+    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches);
     pos = sampleType.find("__");
     if (pos != std::string::npos){
 	systematicType = sampleType.substr(pos+2,sampleType.length());
@@ -183,40 +186,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     puN["2018"]        = "Collisions18_UltraLegacy_goldenJSON";
     auto puRef         = puFF->at(puN[year]);
 
-    //--------------------------
-    //Muon SFs
-    //--------------------------
-    //https://twiki.cern.ch/twiki/bin/view/CMS/MuonUL2016#High_pT_above_120_GeV
-    //https://gitlab.cern.ch/cms-muonPOG/muonefficiencies/-/tree/master/Run2/UL
-    //ID files
-    std::map<std::string, string> muIDFiles;
-    string comMu = "weight/MuSF/Efficiencies_muon_generalTracks_Z_"; 
-    muIDFiles["2016Pre"]    = comMu+"Run2016_UL_HIPM_ID.root";
-    muIDFiles["2016Post"]   = comMu+"Run2016_UL_ID.root";
-    muIDFiles["2017"]       = comMu+"Run2017_UL_ID.root";
-    muIDFiles["2018"]       = comMu+"Run2018_UL_ID.root";
-    //Iso files
-    std::map<std::string, string> muIsoFiles;
-    muIsoFiles["2016Pre"]   = comMu+"Run2016_UL_HIPM_ISO.root";
-    muIsoFiles["2016Post"]  = comMu+"Run2016_UL_ISO.root";
-    muIsoFiles["2017"]      = comMu+"Run2017_UL_ISO.root";
-    muIsoFiles["2018"]      = comMu+"Run2018_UL_ISO.root";
-    //Trig file
-    std::map<std::string, string> muTrigFiles;
-    muTrigFiles["2016Pre"]      = comMu+"Run2016_UL_HIPM_SingleMuonTriggers.root";
-    muTrigFiles["2016Post"]     = comMu+"Run2016_UL_SingleMuonTriggers.root";
-    muTrigFiles["2017"]         = comMu+"Run2017_UL_SingleMuonTriggers.root";
-    muTrigFiles["2018"]         = comMu+"Run2018_UL_SingleMuonTriggers.root";
-    //Name of the histograms
-    string muIDHist      = "NUM_HighPtID_DEN_TrackerMuons_abseta_pt";
-    string muIsoHist     = "NUM_TightRelTkIso_DEN_HighPtIDandIPCut_abseta_pt";
-    std::map<std::string, string> muTrigHists;
-    muTrigHists["2016Pre"]      = "NUM_Mu50_or_TkMu50_DEN_CutBasedIdGlobalHighPt_and_TkIsoLoose_abseta_pt";
-    muTrigHists["2016Post"]     = "NUM_Mu50_or_TkMu50_DEN_CutBasedIdGlobalHighPt_and_TkIsoLoose_abseta_pt";
-    muTrigHists["2017"]         = "NUM_Mu50_or_OldMu100_or_TkMu100_DEN_CutBasedIdGlobalHighPt_and_TkIsoLoose_abseta_pt";
-    muTrigHists["2018"]         = "NUM_Mu50_or_OldMu100_or_TkMu100_DEN_CutBasedIdGlobalHighPt_and_TkIsoLoose_abseta_pt";
-    //Initiate the muon SF reader
-	muSF = new MuonSF(muIDFiles[year], muIDHist, muIsoFiles[year], muIsoHist,  muTrigFiles[year], muTrigHists[year]);
+    muCorrector_ = std::make_unique<MuonCorrector>(config.muonCorrections);
 
     //--------------------------
     //Electron SFs
@@ -428,6 +398,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     tTagRef = tTagFF->at("ParticleNet_Top_Nominal");
 
     selector = new Selector();
+    selector->configureMuonSelection(config.muonSelection);
     evtPick = new EventPick("");
     selector->year = year;
     evtPick->year = year;
@@ -979,28 +950,22 @@ makeNtuple::makeNtuple(int ac, char** av)
                 if(_btagWeight_1a_l_Do < 0){
                     cout<<"Weight Btag_l down: "<<_btagWeight_1a_l_Do<<endl;}
                 if (evtPick->passPreselMu) {
-                    vector<double> muWeights;
-                    vector<double> muWeights_Do;
-                    vector<double> muWeights_Up;    
-                    int muInd_ = selector->muons.at(0);
-                    muWeights    = muSF->getMuSFs(tree->muEta_[muInd_],tree->muPt_[muInd_],1, debug);
-                	muWeights_Do = muSF->getMuSFs(tree->muEta_[muInd_],tree->muPt_[muInd_],0);
-                	muWeights_Up = muSF->getMuSFs(tree->muEta_[muInd_],tree->muPt_[muInd_],2);
-                    _muEffWeight    = muWeights.at(0);
-                    _muEffWeight_Up = muWeights_Up.at(0);
-                    _muEffWeight_Do = muWeights_Do.at(0);
-                    
-                    _muEffWeight_Id    = muWeights.at(1)    ;
-                    _muEffWeight_Id_Up = muWeights_Up.at(1) ;
-                    _muEffWeight_Id_Do = muWeights_Do.at(1) ;
-                    
-                    _muEffWeight_Iso    = muWeights.at(2)   ;
-                    _muEffWeight_Iso_Up = muWeights_Up.at(2);
-                    _muEffWeight_Iso_Do = muWeights_Do.at(2);
-                    
-                    _muEffWeight_Trig    = muWeights.at(3);
-                    _muEffWeight_Trig_Up = muWeights_Up.at(3);
-                    _muEffWeight_Trig_Do = muWeights_Do.at(3);
+                    const int muIndex = selector->muons.at(0);
+                    const auto nominal = muCorrector_->evaluate(tree->muEta_[muIndex], tree->muPt_[muIndex], MuonVariation::Nominal);
+                    const auto down = muCorrector_->evaluate(tree->muEta_[muIndex], tree->muPt_[muIndex], MuonVariation::Down);
+                    const auto up = muCorrector_->evaluate(tree->muEta_[muIndex], tree->muPt_[muIndex], MuonVariation::Up);
+                    _muEffWeight = nominal.total;
+                    _muEffWeight_Do = down.total;
+                    _muEffWeight_Up = up.total;
+                    _muEffWeight_Id = nominal.identification;
+                    _muEffWeight_Id_Do = down.identification;
+                    _muEffWeight_Id_Up = up.identification;
+                    _muEffWeight_Iso = nominal.isolation;
+                    _muEffWeight_Iso_Do = down.isolation;
+                    _muEffWeight_Iso_Up = up.isolation;
+                    _muEffWeight_Trig = nominal.trigger;
+                    _muEffWeight_Trig_Do = down.trigger;
+                    _muEffWeight_Trig_Up = up.trigger;
                 }
                 if (evtPick->passPreselEle) {
                     int eleInd_ = selector->electrons.at(0);
@@ -2010,7 +1975,11 @@ int main(int ac, char** av){
     }
   }
   */
-  makeNtuple(ac, av);
-
-  return 0;
+  try {
+      makeNtuple job(ac, av);
+      return 0;
+  } catch (const std::exception& error) {
+      std::cerr << "ERROR: makeNtuple: " << error.what() << std::endl;
+      return 1;
+  }
 }
