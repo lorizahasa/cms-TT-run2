@@ -29,10 +29,7 @@ EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, ch
     // keep some important branches
     chain->SetBranchStatus("PV_npvsGood",1);
     chain->SetBranchAddress("PV_npvsGood",&nGoodVtx_);
-    chain->SetBranchStatus("passTrigMu",1);
-    chain->SetBranchAddress("passTrigMu",&passTrigMu_);
-    chain->SetBranchStatus("passTrigEle",1);
-    chain->SetBranchAddress("passTrigEle",&passTrigEle_);
+    // Channel-specific trigger ORs already evaluated by the skim (Table 9).
     chain->SetBranchStatus("passTrigMuTable9", 1);
     chain->SetBranchAddress("passTrigMuTable9",&passTrigMuTable9_);
     chain->SetBranchStatus("passTrigEleTable9", 1);
@@ -399,48 +396,6 @@ EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, ch
 
     chain->SetBranchStatus("L1PreFiringWeight_Up",1);
     chain->SetBranchAddress("L1PreFiringWeight_Up",&prefireUp_);
-
-    TString  im24, itm24, im27, m50, tm50, m100, tm100;
-    im24    = "HLT_IsoMu24"   ;
-    itm24   = "HLT_IsoTkMu24" ;
-    im27    = "HLT_IsoMu27"   ;
-    m50     = "HLT_Mu50"      ;
-    tm50    = "HLT_TkMu50"    ;
-    m100    = "HLT_OldMu100"     ;
-    tm100   = "HLT_TkMu100"   ;
-    if (year.find("2016")!=std::string::npos){
-        chain->SetBranchStatus(im24 , 1);
-        chain->SetBranchStatus(itm24, 1);
-        chain->SetBranchStatus(m50  , 1);
-        chain->SetBranchStatus(tm50 , 1);
-
-        chain->SetBranchAddress(im24 , &im24_ );
-        chain->SetBranchAddress(itm24, &itm24_);
-        chain->SetBranchAddress(m50  , &m50_  );
-        chain->SetBranchAddress(tm50 , &tm50_);
-    }
-    if (year.find("2017")!=std::string::npos){
-        chain->SetBranchStatus(im27 , 1);
-        chain->SetBranchStatus(m50  , 1);
-        chain->SetBranchStatus(m100 , 1);
-        chain->SetBranchStatus(tm100, 1);
-        
-        chain->SetBranchAddress(im27 , &im27_ );
-        chain->SetBranchAddress(m50  , &m50_  );
-        chain->SetBranchAddress(m100 , &m100_);
-        chain->SetBranchAddress(tm100, &tm100_);
-    }
-    if (year.find("2018")!=std::string::npos){
-        chain->SetBranchStatus(im24 , 1);
-        chain->SetBranchStatus(m50  , 1);
-        chain->SetBranchStatus(m100 , 1);
-        chain->SetBranchStatus(tm100, 1);
-        
-        chain->SetBranchAddress(im24 , &im24_ );
-        chain->SetBranchAddress(m50  , &m50_  );
-        chain->SetBranchAddress(m100 , &m100_);
-        chain->SetBranchAddress(tm100, &tm100_);
-    }
 
 }
 

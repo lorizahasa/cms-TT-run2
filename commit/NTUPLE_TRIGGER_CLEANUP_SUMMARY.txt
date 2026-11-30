@@ -1,0 +1,14 @@
+Ntuple trigger compatibility baseline
+
+Branch: revamp; starting point for the Ntuple workflow restructuring.
+
+- Read only the channel-specific Table 9 trigger flags. Remove requests for
+  the obsolete expanded trigger flags and individual HLT branches.
+- Remove the six obsolete trigger-study histogram reads and writes that
+  caused the cleaned skims to fail during Ntuple output writing.
+- Preserve the event selection, correction calculations and output tree.
+
+The local 2016Post reference set completed for seven nominal signal,
+background and data cases and four signal JEC/JER variations. Reference
+outputs, calibration/executable snapshots and studies are kept outside Git.
+Known physics bugs remain unchanged in this compatibility baseline.

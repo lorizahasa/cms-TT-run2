@@ -26,16 +26,9 @@ void EventPick::processEvent(EventTree* tree, Selector* selector) {
     selector->processObjects(tree);
 
     // Apply trigger and primary vertex cuts.
-   // passPreselMu  = passPreselMu  && tree->passTrigMu_  && tree->nGoodVtx_;
-   // passPreselEle = passPreselEle && tree->passTrigEle_ && tree->nGoodVtx_;
-    // Select either the Table 9 or expanded skim trigger decision.
-    const bool passMuTrigger = useTable9Triggers
-        ? static_cast<bool>(tree->passTrigMuTable9_)
-        : static_cast<bool>(tree->passTrigMu_);
-
-    const bool passEleTrigger = useTable9Triggers
-        ? static_cast<bool>(tree->passTrigEleTable9_)
-        : static_cast<bool>(tree->passTrigEle_);
+    // Use only the channel-specific Table 9 trigger ORs stored by the skim.
+    const bool passMuTrigger = static_cast<bool>(tree->passTrigMuTable9_);
+    const bool passEleTrigger = static_cast<bool>(tree->passTrigEleTable9_);
 
     passPreselMu = passPreselMu && passMuTrigger && tree->nGoodVtx_;
     passPreselEle = passPreselEle && passEleTrigger && tree->nGoodVtx_;

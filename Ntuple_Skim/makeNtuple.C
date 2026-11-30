@@ -429,9 +429,6 @@ makeNtuple::makeNtuple(int ac, char** av)
 
     selector = new Selector();
     evtPick = new EventPick("");
-    // Use the dedicated trigger OR documented in Table 9. The expanded
-    // skim trigger flags remain available for validation.
-    evtPick->useTable9Triggers = true;
     selector->year = year;
     evtPick->year = year;
     selector->printEvent = eventNum;
@@ -659,35 +656,6 @@ makeNtuple::makeNtuple(int ac, char** av)
     if(_lumiWeight < 0){
         cout<< "Negative Lumi Weight: "<<_lumiWeight<<endl;}
     Long64_t nEntr = tree->GetEntries();
-
-    cout<<"---: Histograms from Skim :-----"<<endl;
-	TH1F* hAll    ;
-	TH1F* hAllE   ;
-	TH1F* hPass_  ;
-	TH1F* hPassE_ ;
-	TH1F* hPass   ;
-	TH1F* hPassE  ;
-    for(int fileI=0; fileI<nFiles; fileI++){
-        cout << fileList[fileI] << endl;
-        TFile *_file = TFile::Open(fileList[fileI],"read");
-        if(fileI==0){
-	        hAll           = (TH1F*)_file->Get("hAll_MuTrig");
-	        hAllE          = (TH1F*)_file->Get("hAll_EleTrig");
-	        hPass_         = (TH1F*)_file->Get("hPass_MuTrig");
-	        hPassE_        = (TH1F*)_file->Get("hPass_EleTrig");
-	        hPass          = (TH1F*)_file->Get("hPass_MuTrigFlow");
-	        hPassE         = (TH1F*)_file->Get("hPass_EleTrigFlow");
-        }
-        else{
-	        hAll   ->Add((TH1F*)_file->Get("hAll_MuTrig"));
-	        hAllE  ->Add((TH1F*)_file->Get("hAll_EleTrig"));
-	        hPass_ ->Add((TH1F*)_file->Get("hPass_MuTrig"));
-	        hPassE_->Add((TH1F*)_file->Get("hPass_EleTrig"));
-	        hPass  ->Add((TH1F*)_file->Get("hPass_MuTrigFlow"));
-	        hPassE ->Add((TH1F*)_file->Get("hPass_EleTrigFlow"));
-        }
-    }
-
 
     bool saveAllEntries = false;
     if (sampleType=="Test") {
@@ -1124,12 +1092,6 @@ makeNtuple::makeNtuple(int ac, char** av)
     std::cout<<"nEvents_Ntuple = "<<outputTree->GetEntries()<<endl;
     outputTree->Write();
     hEvents_->Write();
-	hAll    ->Write();
-	hAllE   ->Write();
-	hPass_  ->Write();
-	hPassE_ ->Write();
-	hPass   ->Write();
-	hPassE  ->Write();
     hCount->Write();
     hCutflow->Write();
     if (makeChannelCutflow){

@@ -75,8 +75,6 @@ class EventTree{
     Float_t  MET_pt_;
     Float_t  MET_phi_;
     Int_t    nGoodVtx_;
-    Int_t   passTrigMu_;
-    Int_t   passTrigEle_;
     Int_t passTrigMuTable9_;
     Int_t passTrigEleTable9_;
 
@@ -186,7 +184,6 @@ class EventTree{
     Int_t           fatJetGenJetAK8Idx_[200];
     Float_t  rho_;
     
-    Bool_t  im24_, itm24_, im27_, m50_, tm50_, m100_, tm100_;
 
 };
 #endif
