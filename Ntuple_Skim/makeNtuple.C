@@ -145,7 +145,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     cout << "HERE: "<<year<< endl;          
     const char* configDirectory = std::getenv("NTUPLE_CONFIG_DIR");
     const auto config = AnalysisConfig::load(configDirectory ? configDirectory : "config", year);
-    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches, config.electronBranches, config.photonBranches);
+    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches, config.electronBranches, config.photonBranches, config.jetBranches);
     pos = sampleType.find("__");
     if (pos != std::string::npos){
 	systematicType = sampleType.substr(pos+2,sampleType.length());
@@ -192,17 +192,6 @@ makeNtuple::makeNtuple(int ac, char** av)
 
     phoCorrector_ = std::make_unique<PhotonCorrector>(config.photonCorrections);
 
-    //--------------------------
-    //BTag SF in loadBtagEff() and getBtagSF_1a()
-    //--------------------------
-    //https://twiki.cern.ch/twiki/bin/view/CMS/BtagRecommendation
-    //https://gitlab.cern.ch/vanderli/btv-json-sf/-/tree/master/data
-    std::map<std::string, double> deepJetWPs;//medium WPs
-    deepJetWPs["2016Pre"]  = 0.2598; 
-    deepJetWPs["2016Post"] = 0.2489; 
-    deepJetWPs["2017"]        = 0.3040; 
-    deepJetWPs["2018"]        = 0.2783; 
-    
     //-----------------------------------------------------------
     //JES and JER SFs
     //-----------------------------------------------------------
@@ -244,66 +233,12 @@ makeNtuple::makeNtuple(int ac, char** av)
     jmeJ["2016Post"]    = "weight/JME/2016postVFP_UL";
     jmeJ["2017"]        = "weight/JME/2017_UL";
     jmeJ["2018"]        = "weight/JME/2018_UL";
-    // The treatment of JEC is the same for AK4 and AK8 (the txt files for AK8 are clones of the ak4 ones).
-    // https://cms-talk.web.cern.ch/t/question-on-run-2-reduced-set-of-uncertainty-sources-for-ak8-jet/21641
-    // https://cms-talk.web.cern.ch/t/ak8-jets-jec-for-summer19ul17-mc/23154/11
-    auto jmeFF  = correction::CorrectionSet::from_file(jmeJ[year]+"/jet_jerc.json");
-
-    //for jes SF 
-    std::map<std::string, string> jmeUL;
-    jmeUL["2016Pre"]     = "Summer19UL16APV_V7_MC";
-    jmeUL["2016Post"]    = "Summer19UL16_V7_MC";
-    jmeUL["2017"]        = "Summer19UL17_V5_MC";
-    jmeUL["2018"]        = "Summer19UL18_V5_MC";
-    correction::CompoundCorrection::Ref jesRefSF;
-   //jesRefSF = jmeFF->compound().at(jmeUL[year]+"_L1L2L3Res_"+"AK4PFchs");
-    
- try{ 
-                     jesRefSF = jmeFF->compound().at(jmeUL[year]+"_L1L2L3Res_"+"AK4PFchs");
-    
-            } catch (const std::exception& e) {
-                cout<<"\nEXCEPTION: in l2l3Ref: "<<e.what()<<endl;
-                std::abort();
-            }
-
-    //for jes Unc
-    correction::Correction::Ref jesRefUnc;
-//jesRefUnc   = jmeFF->at(jmeUL[year]+"_"+jmeU+"_"+"AK4PFchs");
- try{ cout << "Here jes un" <<  jmeUL[year]+"_Regrouped_"+jmeU+"_"+"AK4PFchs"<< endl; 
-    jesRefUnc = jmeFF->at(jmeUL[year]+"_Regrouped_"+jmeU+"_"+"AK4PFchs");
-            } catch (const std::exception& e) {
-                cout<<"\nEXCEPTION: in jesRefUnc: "<<e.what()<<endl;
-                std::abort();
-            }
-  //  cout << "Here jes un" <<  jmeUL[year]+"_"+jmeU+"_"+"AK4PFchs"<< endl;
-    //for jer SF 
-    std::map<std::string, string> jerUL;
-    jerUL["2016Pre"]     = "Summer20UL16APV_JRV3_MC";
-    jerUL["2016Post"]    = "Summer20UL16_JRV3_MC";
-    jerUL["2017"]        = "Summer19UL17_JRV2_MC";
-    jerUL["2018"]        = "Summer19UL18_JRV2_MC";
-    correction::Correction::Ref jerRefSF, jerRefSF8;
-    //The AK4 files are exactly the same for AK8
-    //https://github.com/ravindkv/cms-TT-run2/tree/5e5d735814abb6563e704bc932c68704cfd7384a/Ntuple_Skim/weight/JetSF/JER
-    //PtResolution_AK4PFchs.txt = PtResolution_AK8PFPuppi.txt
-    //SF_AK4PFchs.txt           = SF_AK8PFPuppi.txt
-    jerRefSF  = jmeFF->at(jerUL[year]+"_ScaleFactor_"+"AK4PFchs");
-    jerRefSF8 = jmeFF->at(jerUL[year]+"_ScaleFactor_"+"AK4PFchs");
-    //for jer pT resolution
-    correction::Correction::Ref jerRefReso, jerRefReso8;
-    jerRefReso  = jmeFF->at(jerUL[year]+"_PtResolution_"+"AK4PFchs");
-    jerRefReso8 = jmeFF->at(jerUL[year]+"_PtResolution_"+"AK4PFchs");
-    try{cout<<" Here jer SF" << jerUL[year]+"_PtResolution_"+"AK4PFchs"<<endl;}
-    catch (const std::exception& e) {
-    cout<<"\nEXCEPTION: in jerRefSF: "<<e.what()<<endl;
-    std::abort();}
-
-    //std::unique_ptr<correction::CorrectionSet> cseta = 0x0, csetb = 0x0, cset = 0x0;
-    //cset = correction::CorrectionSet::from_file( Form("%s/weightUL/JetSF/PUJetID/SF/%d_UL/UL%d_jmar.json",fBasePath.Data(), fYear, (fYear%2000)) );
-    //double out_nom = cset->at("PUJetID_eff")->evaluate({2.0,20.,"nom","L"});
-    //double out_up = cset->at("PUJetID_eff")->evaluate({2.0,20.,"up","L"});
-    //double out_down = cset->at("PUJetID_eff")->evaluate({2.0,20.,"down","L"});
-    //printf("Output (down, nom, up) : (%lf,%lf,%lf)\n", out_down, out_nom, out_up); 
+    jetCorrector_ = std::make_unique<JetCorrector>(config.jetCorrections, jmeU);
+    // Retain the existing AK4-based references used by the legacy AK8 path.
+    const auto jerRefSF = jetCorrector_->resolutionScaleFactor();
+    const auto jerRefSF8 = jetCorrector_->resolutionScaleFactor();
+    const auto jerRefReso = jetCorrector_->resolution();
+    const auto jerRefReso8 = jetCorrector_->resolution();
 
     //--------------------------
     //Luminosity
@@ -341,6 +276,8 @@ makeNtuple::makeNtuple(int ac, char** av)
     selector->configureMuonSelection(config.muonSelection);
     selector->configureElectronSelection(config.electronSelection);
     selector->configurePhotonSelection(config.photonSelection);
+    selector->configureJetSelection(config.jetSelection);
+    selector->configureJetCorrections(*jetCorrector_);
     evtPick = new EventPick("");
     selector->year = year;
     evtPick->year = year;
@@ -371,13 +308,13 @@ makeNtuple::makeNtuple(int ac, char** av)
         cout << "After selector jerRefSF"<< jerRefSF<<endl;
     }
     selector->systVariation = systVar;
-    selector->btagCut = deepJetWPs[year]; 
+    // AK4 b-tag threshold is configured with the jet selection.
     //top pt Reweighting is applied only for ttgamma, ttbar and signal samples
     selector->sampForTopPt = checkStr(sampleType, "TTGamma") || 
         checkStr(sampleType, "TTbar") ||
         checkStr(sampleType, "Signal");
     cout<<"HERE-3"<<endl;
-	loadBtagEff(sampleType,year);
+    btagCorrector_ = std::make_unique<BTagCorrector>(config.btagCorrections, sampleType);
     topEvent.SetBtagThresh(selector->btagCut);
     if (tree == 0) {
 	std::cout <<"Tree not recognized" << endl;
@@ -471,12 +408,6 @@ makeNtuple::makeNtuple(int ac, char** av)
     cout << "HERE" << endl;
     tree->GetEntry(0);
     std::cout << "isMC: " << isMC << endl;
-
-    JECvariation* jecvar;
-    if (isMC && runSystJES) {
-	    cout << "Applying JEC uncertainty variations : " << systVar << endl;
-	    jecvar = new JECvariation();
-    }
 
     //double nMC_total = 0.;
     double genEventCountTotal = 1.0;
@@ -837,7 +768,8 @@ makeNtuple::makeNtuple(int ac, char** av)
         //Process events
         //--------------------------
         if( isMC && runSystJES ){
-        	jecvar->applyJEC(tree, jesRefSF, jesRefUnc, systVar); 
+            jetCorrector_->applyJEC(tree->jetBranches().view(), tree->jetPt_, tree->jetmuEF_,
+                tree->MET_pt_, tree->MET_phi_, tree->rho_, systVar);
         }
         selector->clearVectors();
         evtPick->processEvent(tree, selector);
@@ -875,14 +807,14 @@ makeNtuple::makeNtuple(int ac, char** av)
                 _PUweight       = puRef->evaluate({tree->nPUTrue_, "nominal"}); 
                 _PUweight_Up    = puRef->evaluate({tree->nPUTrue_, "up"}); 
         
-                _btagWeight_1a      = getBtagSF_1a("central", false);
-                _btagWeight_1a_b_Up = getBtagSF_1a("b_up"   );
-                _btagWeight_1a_b_Do = getBtagSF_1a("b_down" );
-                _btagWeight_1a_l_Up = getBtagSF_1a("l_up"   );
-                _btagWeight_1a_l_Do = getBtagSF_1a("l_down" );
+                _btagWeight_1a      = btagCorrector_->evaluate(tree->jetBranches().view(), selector->jets, selector->btagCut, BTagVariation::Central);
+                _btagWeight_1a_b_Up = btagCorrector_->evaluate(tree->jetBranches().view(), selector->jets, selector->btagCut, BTagVariation::HeavyUp);
+                _btagWeight_1a_b_Do = btagCorrector_->evaluate(tree->jetBranches().view(), selector->jets, selector->btagCut, BTagVariation::HeavyDown);
+                _btagWeight_1a_l_Up = btagCorrector_->evaluate(tree->jetBranches().view(), selector->jets, selector->btagCut, BTagVariation::LightUp);
+                _btagWeight_1a_l_Do = btagCorrector_->evaluate(tree->jetBranches().view(), selector->jets, selector->btagCut, BTagVariation::LightDown);
                 if(_btagWeight_1a < 0){
                     cout<<"Btag Weight nominal:"<<_btagWeight_1a<<endl;
-                    getBtagSF_1a("central", true);}
+                    btagCorrector_->evaluate(tree->jetBranches().view(), selector->jets, selector->btagCut, BTagVariation::Central, true);}
                 if(_btagWeight_1a_b_Up < 0){
                     cout<<"Weight Btag_b up: "<<_btagWeight_1a_b_Up<<endl;}
                 if(_btagWeight_1a_b_Do < 0){
@@ -1671,124 +1603,6 @@ double makeNtuple::topPtWeight(){
     return weight;
     
 }
-
-//--------------------------
-//btag SF and efficiency files
-//--------------------------
-void makeNtuple::loadBtagEff(string sampleName, string year){
-    std::map<std::string, string> btvJ;
-    btvJ["2016Pre"]     = "weight/BTV/2016preVFP_UL";
-    btvJ["2016Post"]    = "weight/BTV/2016postVFP_UL";
-    btvJ["2017"]        = "weight/BTV/2017_UL";
-    btvJ["2018"]        = "weight/BTV/2018_UL";
-    btvFF = correction::CorrectionSet::from_file(btvJ[year]+"/btagging.json");
-
-    std::map<std::string, string> btagFiles;
-    string comBtag = "weight/BTV/btag_efficiencies_"; 
-    btagFiles["2016Pre"]  = comBtag+"2016.root";
-    btagFiles["2016Post"] = comBtag+"2016.root";
-    btagFiles["2017"]        = comBtag+"2017.root";
-    btagFiles["2018"]        = comBtag+"2018.root";
-    std::string fName = btagFiles[year]; 
-
-    std::string effType = "Other";
-    if (sampleType.find("TTGamma") != std::string::npos){
-	effType = "Top";
-    }
-    if (sampleType.find("TTbar") != std::string::npos){
-	effType = "Top";
-    }
-    std::string leffName = effType+"_l_efficiency";
-    std::string ceffName = effType+"_c_efficiency";
-    std::string beffName = effType+"_b_efficiency";
-
-    TFile* inputFile = TFile::Open(fName.c_str(),"read");
-    l_eff = (TH2D*) inputFile->Get(leffName.c_str());
-    c_eff = (TH2D*) inputFile->Get(ceffName.c_str());
-    b_eff = (TH2D*) inputFile->Get(beffName.c_str());
-}				   
-
-float makeNtuple::getBtagSF_1a(string sysType, bool verbose){
-    double weight = 1.0;
-    double jetPt;
-    double jetEta;
-    double jetBtag;
-    int jetFlavor;
-    double SFb;
-    double SFb2;
-    double Eff;
-    double pMC=1;
-    double pData=1;
-	
-    string b_sysType = "central";
-    string l_sysType = "central";
-    if (sysType=="b_up"){
-	b_sysType = "up";
-    } else if (sysType=="b_down"){
-	b_sysType = "down";
-    } else if (sysType=="l_up"){
-	l_sysType = "up";
-    } else if (sysType=="l_down"){
-	l_sysType = "down";
-    }	
-    if (verbose){
-	cout << "Btagging Scale Factors"<<endl;
-    }
-
-    for(std::vector<int>::const_iterator jetInd = selector->jets.begin(); jetInd != selector->jets.end(); jetInd++){
-
-	jetPt = tree->jetPt_[*jetInd];
-    if (jetPt > 1000){
-        jetPt = 1000;}
-	jetEta = fabs(tree->jetEta_[*jetInd]);
-	jetFlavor = abs(tree->jetHadFlvr_[*jetInd]);
-	jetBtag = tree->jetBtagDeepB_[*jetInd];
-
-	if (jetFlavor == 5){
-        SFb = btvFF->at("deepJet_mujets")->evaluate({b_sysType, "M", jetFlavor, jetEta, jetPt});
-	    int xbin = b_eff->GetXaxis()->FindBin(min(jetPt,799.));
-	    int ybin = b_eff->GetYaxis()->FindBin(abs(jetEta));
-	    Eff = b_eff->GetBinContent(xbin,ybin);
-	}
-	else if(jetFlavor == 4){
-        SFb = btvFF->at("deepJet_mujets")->evaluate({b_sysType, "M", jetFlavor, jetEta, jetPt});
-	    int xbin = c_eff->GetXaxis()->FindBin(min(jetPt,799.));
-	    int ybin = c_eff->GetYaxis()->FindBin(abs(jetEta));
-	    Eff = c_eff->GetBinContent(xbin,ybin);
-	}
-	else {
-        SFb = btvFF->at("deepJet_incl")->evaluate({l_sysType, "M", jetFlavor, jetEta, jetPt});
-	    int xbin = l_eff->GetXaxis()->FindBin(min(jetPt,799.));
-	    int ybin = l_eff->GetYaxis()->FindBin(abs(jetEta));
-	    Eff = l_eff->GetBinContent(xbin,ybin);
-	}
-	if (jetBtag>selector->btagCut){
-	    pMC *= Eff;
-	    pData *= Eff*SFb;
-	} else {
-	    pMC *= 1. - Eff;
-	    pData *= 1. - (Eff*SFb);
-	}
-	if (verbose){
-	    cout << "    jetPt="<<jetPt<<"  jetEta="<<jetEta<<"  jetFlavor="<<jetFlavor<<"  jetBtag="<<jetBtag<<"  Tagged="<<(jetBtag>selector->btagCut)<<"  Eff="<<Eff<<"  SF="<<SFb<<endl;
-	    cout << "          --p(MC)="<<pMC<<"  --p(Data)="<<pData << endl;
-	}
-    }
-
-    //    weight = pData/pMC;
-    if (pMC==0){
-	//      cout << "Inf weight" << endl;
-	//	cout << pData << " / " << pMC << endl;
-	weight = 0.;
-    } else {
-	weight = pData/pMC;
-    }
-    if (verbose){
-	cout << "  FinalWeight="<<weight<<endl;
-    }
-    return weight;
-}
-
 
 vector<bool> makeNtuple::passPhoMediumID(int phoInd){
     Int_t bitMap = tree->phoVidWPBitmap_[phoInd];

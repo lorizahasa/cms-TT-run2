@@ -46,5 +46,21 @@
     "electron_veto": {"name": "Photon_electronVeto", "required": true},
     "mva_wp80": {"name": "Photon_mvaID_WP80", "required": true},
     "gen_part_index": {"name": "Photon_genPartIdx", "required": true}
+  },
+  "jet": {
+    "count": {"name": "nJet", "required": true},
+    "pt": {"name": "Jet_pt", "required": true},
+    "eta": {"name": "Jet_eta", "required": true},
+    "phi": {"name": "Jet_phi", "required": true},
+    "mass": {"name": "Jet_mass", "required": true},
+    "qgl": {"name": "Jet_qgl", "required": true},
+    "raw_factor": {"name": "Jet_rawFactor", "required": true},
+    "area": {"name": "Jet_area", "required": true},
+    "mu_ef": {"name": "Jet_muEF", "required": true},
+    "btag": {"name": "Jet_btagDeepB", "required": true},
+    "id": {"name": "Jet_jetId", "required": true},
+    "pu_id": {"name": "Jet_puId", "required": true},
+    "hadron_flavor": {"name": "Jet_hadronFlavour", "required": true},
+    "gen_jet_index": {"name": "Jet_genJetIdx", "required": true}
   }
 }

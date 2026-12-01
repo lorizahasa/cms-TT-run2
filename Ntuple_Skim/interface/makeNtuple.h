@@ -22,7 +22,8 @@
 #include "EventPick.h"
 #include "Selector.h"
 
-#include "JECvariation.h"
+#include "JetCorrector.h"
+#include "BTagCorrector.h"
 
 #include <iomanip>
 #include <cmath>
@@ -79,10 +80,8 @@ class makeNtuple {
     LumiMask* lumiMask;
     std::unique_ptr<PhotonCorrector> phoCorrector_;
 
-    TH2D* l_eff;
-    TH2D* c_eff;
-    TH2D* b_eff;
-    std::unique_ptr<correction::CorrectionSet> btvFF;
+    std::unique_ptr<JetCorrector> jetCorrector_;
+    std::unique_ptr<BTagCorrector> btagCorrector_;
 
     // Declaration of leaf types
     Int_t    _run;
@@ -357,8 +356,6 @@ class makeNtuple {
     void InitBranches();
     double SFtop(double pt);
     double topPtWeight();
-    void loadBtagEff(string sampleType, string year);
-    float getBtagSF_1a(string sysType, bool verbose=false);
     void findPhotonCategory(int phoInd, EventTree* tree, bool* genuine, bool *misIDele, bool *hadronicphoton, bool* hadronicfake, bool* puPhoton, bool verbose=false);
     /* int findPhotonParentage(int phoInd, EventTree* tree); */
     int findPhotonGenMatch(int phoInd, EventTree* tree);

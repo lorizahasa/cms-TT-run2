@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "heavy_correction": "deepJet_mujets",
+  "light_correction": "deepJet_incl",
+  "working_point": "M",
+  "max_sf_pt_GeV": 1000.0,
+  "max_efficiency_pt_GeV": 799.0,
+  "top_sample_tokens": [
+    "TTGamma",
+    "TTbar"
+  ],
+  "efficiency_histograms": {
+    "Top": {
+      "light": "Top_l_efficiency",
+      "c": "Top_c_efficiency",
+      "b": "Top_b_efficiency"
+    },
+    "Other": {
+      "light": "Other_l_efficiency",
+      "c": "Other_c_efficiency",
+      "b": "Other_b_efficiency"
+    }
+  },
+  "eras": {
+    "2016Pre": {
+      "file": "weight/BTV/2016preVFP_UL/btagging.json",
+      "efficiency_file": "weight/BTV/btag_efficiencies_2016.root"
+    },
+    "2016Post": {
+      "file": "weight/BTV/2016postVFP_UL/btagging.json",
+      "efficiency_file": "weight/BTV/btag_efficiencies_2016.root"
+    },
+    "2017": {
+      "file": "weight/BTV/2017_UL/btagging.json",
+      "efficiency_file": "weight/BTV/btag_efficiencies_2017.root"
+    },
+    "2018": {
+      "file": "weight/BTV/2018_UL/btagging.json",
+      "efficiency_file": "weight/BTV/btag_efficiencies_2018.root"
+    }
+  }
+}

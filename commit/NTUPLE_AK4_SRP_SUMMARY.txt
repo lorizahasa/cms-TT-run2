@@ -1,0 +1,23 @@
+AK4 jet and b-tag Ntuple components
+
+- Extract JetBranches, JetSelector, JetCorrector and BTagCorrector into
+  small classes; store thresholds and calibration references in JSON.
+- Guard AK4 input types/count shapes and capacity before reading payloads.
+  Keep flavour and generator matching MC-only.
+- Preserve pre-smearing quality checks, unrounded corrected-pT selection,
+  overlap ordering, strict b-tag cuts and the historical multiplicity guard.
+- Preserve JEC/MET arithmetic, shared random sequence, JER matching and
+  b-tag probability products, clamps, efficiency grouping and variations.
+- Own b-tag calibration histograms and report correction failures with
+  component context. Replace the old JECvariation and inline b-tag methods.
+- Keep the AK8 path in place. Record preserved calibration/physics concerns
+  in Ntuple_Skim/fixed_bug.txt for the later physics pass.
+
+Validation is split into branch/selection and correction/weight checkpoints
+against the same saved 2016Post cases. Focused checks cover all four eras,
+selection boundaries, random-state equality, JEC/MET and b-tag weights.
+Both checkpoints match all 11 cases exactly, covering 977,608 processed skim
+entries per phase, with identical saved branches, schemas, counts and cutflows.
+Focused checks include 27,003 selection cases, 1,800 JER/random-state and
+24 JEC/MET comparisons, and 11,208 exact b-tag weights across all four eras.
+Physics prescriptions remain unchanged; comparison artifacts remain local.

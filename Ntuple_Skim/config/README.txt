@@ -8,7 +8,10 @@ pT boundaries and trigger-vertex correction for each era.
 PhotonSelector.json contains photon preselection and loose VID settings.
 PhotonCorrector.json contains the ID/pixel-seed/electron-veto correction maps
 and the veto eta boundary/bin convention.
-Branches.json contains the required muon/electron/photon names, grouped by object.
+JetSelector.json contains AK4 quality/kinematic/overlap cuts and era b-tag cuts.
+JetCorrector.json contains JME correction references and matching thresholds.
+BTagCorrector.json contains SF keys, efficiency groups and pT clamps.
+Branches.json contains the required object names, grouped by object.
 C++ retains branch types, selection algorithms and correction calculations.
 Official correction inputs in weight/ are not copied into these JSON files.
 
@@ -16,6 +19,7 @@ AnalysisConfig loads and validates the files once at startup. Unknown keys,
 unsupported eras, wrong types and missing values are errors. Configured fields
 are required; the reader does not invent defaults for missing branches.
 Photon gen_part_index is required only in MC and is not bound in data.
+AK4 hadron_flavor and gen_jet_index follow the same MC-only rule.
 Transverse momentum is in GeV and impact parameters are in cm.
 
 Run from Ntuple_Skim, as required by the existing relative calibration paths.
@@ -28,7 +32,7 @@ It reads nMuon before the payload to protect the existing fixed-size storage.
 Its read-only MuonView is passed to MuonSelector. EventTree still owns the old
 arrays as a transitional adapter. ElectronBranches follows the same pattern,
 checks the input-file schema and reads nElectron before any payload. It also
-rejects unexpected extra array dimensions. Jet and generator-particle readers
+rejects unexpected extra array dimensions. AK8 and generator-particle readers
 still use their legacy implementation.
 
 PhotonBranches uses the same count-before-payload and schema checks. The photon
@@ -50,6 +54,32 @@ the original simultaneous component variations and multiplication order.
 Data retain unity total photon weights and empty component-weight vectors.
 Photon calibration provenance is the same EgammaUL2016To2018 recommendation
 link listed below; file/object names and calibration contents are unchanged.
+
+JetBranches guards the AK4 storage capacity of 200 before payload reads.
+JetSelector separately preserves the historical nJet < 200 selection guard:
+exactly 200 input jets are readable but none enter this selection. Quality/PU
+ID uses pT before smearing; the final 30 GeV threshold uses corrected double
+precision pT, before storage rounding. Overlap distances retain all-jet order.
+The public skipAk4Ak8Dr switch retains its existing behavior.
+
+JetCorrector owns the JME correction set and applies the existing AK4 JEC/JER
+algorithms. JEC still runs before object selection and updates MET and the
+legacy Jet_muEF diagnostic. AK8 still runs before AK4 with the same shared
+TRandom3 generator, event/run/luminosity-block seed and draw order. Disabling
+AK4 smearing retains the old random-draw behavior. Getter methods temporarily
+provide the same correction references to the legacy AK8 path.
+
+BTagCorrector owns the detached efficiency maps and correction set. TTbar and
+TTGamma samples retain the Top maps; all others, including signal, retain Other.
+Both 2016 periods retain the shared 2016 efficiency file. SF/efficiency pT clamps
+remain 1000/799 GeV. The event weight remains pData/pMC, with a zero result for
+pMC == 0; signed weights are not clipped. Tagging remains a strict score > cut.
+The existing DeepB score/DeepJet SF pairing and JME prescriptions are preserved
+for the later physics review documented in fixed_bug.txt.
+
+JME/BTV input provenance retained from the original code:
+https://gitlab.cern.ch/cms-nanoAOD/jsonpog-integration/-/tree/master/POG/JME
+https://twiki.cern.ch/twiki/bin/view/CMS/BtagRecommendation
 
 MuonCorrector owns detached TH2F/TH2D histograms, closes input calibration files,
 and returns named total/ID/isolation/trigger factors for nominal/up/down.

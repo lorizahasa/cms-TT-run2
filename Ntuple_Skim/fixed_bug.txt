@@ -193,3 +193,62 @@ All ten malformed photon configurations fail before event input is accessed.
 The source/config/executable match the frozen comparison snapshot. Results
 are in refactor/comparisons.json; regression agreement does not resolve the
 physics questions deferred until after the restructuring.
+
+NT010 -- AK4 input arrays had no dedicated schema/capacity check
+Previous behavior: unchecked missing/mistyped jet branches could continue
+after ROOT errors; the fixed-size arrays were read before checking nJet.
+Fix: JetBranches validates fields/types/count shapes on file transitions and
+reads nJet before the payload. Counts above capacity 200 are errors; there is
+no truncation or silent skipping. Data do not require MC-only flavour/matching.
+Measured effect: valid/repeated/zero/200-jet entries pass; missing/type/count-
+shape/extra-dimension/201-jet/bad-second-file failures are rejected. MC flavour
+and matching are required; their absence in data is valid.
+The separate historical nJet < 200 selection guard is intentionally retained.
+
+NT011 -- Jet and b-tag correction setup/error handling
+Previous behavior: JME lookup errors could abort without component context;
+b-tag efficiency files/maps were unchecked raw pointers with open ROOT files.
+Fix: JetCorrector reports contextual correction setup errors. BTagCorrector
+owns the correction set and detached TH2 maps, closes their files and rejects
+missing/incompatible inputs. Selected jet indices and MC flavour availability
+are checked before b-tag evaluation. The numerical recipes are unchanged.
+Measured effect: 1,800 exact JER/result-and-random-state comparisons, 24 exact
+JEC/MET comparisons (Total and Absolute, nominal/up/down), and 11,208 exact
+b-tag weights across all four eras, Top/Other maps and five variations.
+Missing calibration files/keys/maps and invalid MC jet indices are rejected.
+
+AK4 selection/correction extraction
+-----------------------------------
+JetBranches, JetSelector, JetCorrector and BTagCorrector separate access,
+selection and correction evaluation. JSON holds settings and calibration
+references. The main loop and legacy AK8 algorithm retain their operation
+order. AK4 ID/PU ID is evaluated before smearing; final kinematic cuts use the
+unrounded corrected double, preserving old threshold behavior. Overlap outputs,
+tagging decisions and selected resolution/smear vectors keep their old order.
+The focused selection check covers 27,003 cases, including strict b-tag cuts.
+Stage 1 (branch/selection only) matches all 11 saved post-photon 2016Post cases.
+Local records: local_runs/jet_srp_2016Post_20261201/; see selection/ and corrections/.
+Final stage 2 result: all 11 cases also match after correction/weight extraction.
+Both checkpoints cover the same 977,608 processed skim entries per phase and
+match input identities, selected counts, schemas, cutflows and every saved
+scalar/vector branch (179 MC branches; 128 data branches). Final executable
+bytes match the frozen correction snapshot; the final source differs only in
+two indentation/trailing-whitespace lines. Details: final_verification.json.
+All twelve malformed jet/correction/b-tag configurations fail before input.
+These saved-subset regressions establish output equality, not the correctness
+of the physics prescriptions explicitly deferred below.
+
+Preserved jet/b-tag physics findings -- NOT fixed in this extraction
+------------------------------------------------------------------
+OPEN-J01: the selected score remains Jet_btagDeepB, while the thresholds and
+SF keys remain the existing DeepJet choices. Confirm the intended tagger and
+matching calibrations only after the restructuring; do not silently switch.
+OPEN-J02: JEC variations retain the existing additive correction +/- uncertainty
+formula. JEC and JER continue to receive the existing shared variation label;
+JER changes are not newly propagated to MET. Review these prescriptions later.
+OPEN-J03: the JEC path still overwrites Jet_muEF with its diagnostic scale
+factor. This original behavior is retained for output equality and should be
+separated from the physical muon-energy fraction in the later physics/output pass.
+OPEN-J04: 2016Pre/2016Post share the same efficiency file; signal samples use
+the Other maps. AK8 still uses the original AK4-based correction references.
+These are preserved inputs/behaviors, not validated physics choices or new fixes.

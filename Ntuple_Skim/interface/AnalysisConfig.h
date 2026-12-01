@@ -4,6 +4,7 @@
 #include <map>
 #include <array>
 #include <string>
+#include <vector>
 
 struct MuonSelectionConfig {
     double promptMinPt, promptMaxAbsEta, maxAbsDxy, maxAbsDz;
@@ -51,6 +52,24 @@ struct PhotonCorrectionConfig {
     int vetoBarrelBin, vetoEndcapBin;
 };
 
+struct JetSelectionConfig {
+    double minPt, maxAbsEta, puIdMaxPt, minLeptonDR, minPhotonDR, minAK8DR, btagCut;
+    int minJetId, minPuId, maxMultiplicityExclusive;
+};
+
+struct JetCorrectionConfig {
+    std::string file, jecCompound, jecUncertaintyPrefix, jecUncertaintySuffix;
+    std::string jerScaleFactor, jerResolution;
+    double matchingDR, matchingNSigma, jecMinPt, jecMaxAbsEta;
+};
+
+struct BTagCorrectionConfig {
+    std::string file, efficiencyFile, heavyCorrection, lightCorrection, workingPoint;
+    double maxSFPt, maxEfficiencyPt;
+    std::vector<std::string> topSampleTokens;
+    std::array<std::string, 3> topHistograms, otherHistograms; // light, c, b
+};
+
 struct BranchInput {
     std::string name;
     bool required;
@@ -58,6 +77,7 @@ struct BranchInput {
 using MuonBranchConfig = std::map<std::string, BranchInput>;
 using ElectronBranchConfig = std::map<std::string, BranchInput>;
 using PhotonBranchConfig = std::map<std::string, BranchInput>;
+using JetBranchConfig = std::map<std::string, BranchInput>;
 
 // Parse configuration once; physics calculations never look up JSON keys.
 struct AnalysisConfig {
@@ -70,6 +90,10 @@ struct AnalysisConfig {
     PhotonSelectionConfig photonSelection;
     PhotonCorrectionConfig photonCorrections;
     PhotonBranchConfig photonBranches;
+    JetSelectionConfig jetSelection;
+    JetBranchConfig jetBranches;
+    JetCorrectionConfig jetCorrections;
+    BTagCorrectionConfig btagCorrections;
     static AnalysisConfig load(const std::string& directory, const std::string& era);
 };
 

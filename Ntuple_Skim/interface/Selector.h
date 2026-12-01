@@ -15,6 +15,8 @@
 #include "MuonSelector.h"
 #include "ElectronSelector.h"
 #include "PhotonSelector.h"
+#include "JetSelector.h"
+#include "JetCorrector.h"
 #include <memory>
 #include <bitset>
 #include <random>
@@ -89,11 +91,16 @@ public:
     void configureMuonSelection(const MuonSelectionConfig& config);
     void configureElectronSelection(const ElectronSelectionConfig& config);
     void configurePhotonSelection(const PhotonSelectionConfig& config);
+    void configureJetSelection(const JetSelectionConfig& config);
+    void configureJetCorrections(const JetCorrector& corrector) { jetCorrector_ = &corrector; }
 
 private:
     std::unique_ptr<MuonSelector> muonSelector_;
     std::unique_ptr<ElectronSelector> electronSelector_;
     std::unique_ptr<PhotonSelector> photonSelector_;
+    std::unique_ptr<JetSelector> jetSelector_;
+    int maxJetMultiplicityExclusive_{200};
+    const JetCorrector* jetCorrector_{nullptr}; // Owned by makeNtuple.
     // Pointer to the event tree (set in processObjects)
     EventTree* tree;
 

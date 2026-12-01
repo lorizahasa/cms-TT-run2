@@ -141,121 +141,46 @@ void Selector::filterPhotons() {
     }
 }
 
+void Selector::configureJetSelection(const JetSelectionConfig& config) {
+    jetSelector_ = std::make_unique<JetSelector>(config);
+    maxJetMultiplicityExclusive_ = config.maxMultiplicityExclusive;
+    btagCut = config.btagCut;
+}
+
 void Selector::filterJets() {
-    if (tree->event_ == printEvent) {
-        std::cout << "Found Event, Starting Jets" << std::endl;
-        std::cout << " nJet = " << tree->nJet_ << std::endl;
-    }
-    // For some QCD events, nJet can be very high.
-    if (tree->nJet_ < 200) {
-        for (int jetInd = 0; jetInd < tree->nJet_; ++jetInd) {
-            double pt  = tree->jetPt_[jetInd];
-            double eta = tree->jetEta_[jetInd];
-            double phi = tree->jetPhi_[jetInd];
-
-            // Jet ID: require tight lepton veto ID (>=6) and (pileup ID >=1 or pt>=50).
-            bool jetIdPass = (tree->jetID_[jetInd] >= 6 && (tree->puID_[jetInd] >= 1 || pt >= 50.0));
-
+    if (!jetSelector_) throw std::logic_error("JetSelector has not been configured");
+    std::vector<JetKinematics> kinematics;
+    if (tree->nJet_ < static_cast<UInt_t>(maxJetMultiplicityExclusive_)) {
+        kinematics.reserve(tree->nJet_);
+        for (UInt_t jetInd = 0; jetInd < tree->nJet_; ++jetInd) {
+            double pt = tree->jetPt_[jetInd];
+            const bool jetIdPass = jetSelector_->passesId(tree->jetID_[jetInd], tree->puID_[jetInd], pt);
             double resolution = 0.0;
             double jetSmearFactor = 1.0;
             if (!tree->isData_) {
-                double jetSF = 1.0;
-                resolution = jerRefReso_->evaluate({tree->jetEta_[jetInd], tree->jetPt_[jetInd], tree->rho_});
-                //std::cout<<"SystVariation : "<< systVariation <<std::endl;
-                try{
-                jetSF = jerRefSf_->evaluate({tree->jetEta_[jetInd], systVariation});}
-                catch (const std::exception &e) {
-                std::cerr << "\nEXCEPTION: in jerRefSf->evaluate(): " << e.what() << '\n';
-                throw std::runtime_error("Failed to get jetSF");
-                 }
-                int genIdx = tree->jetGenJetIdx_[jetInd];
-                bool isMatch = false;
-                if ((genIdx > -1) && (genIdx < tree->nGenJet_)) {
-                    double delR = dR(eta, phi, tree->GenJet_eta_[genIdx], tree->GenJet_phi_[genIdx]);
-                    if (delR < 0.2 && std::abs(pt - tree->GenJet_pt_[genIdx]) < 3 * resolution * pt) {
-                        isMatch = true;
-                    }
-                }
-                if (isMatch) { // scaling method
-                    jetSmearFactor = std::max(0.0, 1.0 + (jetSF - 1.0) * (pt - tree->GenJet_pt_[genIdx]) / pt);
-                } else { // stochastic smearing
-                    jetSmearFactor = std::max(0.0, 1.0 + generator.Gaus(0, resolution) *
-                                                std::sqrt(std::max(jetSF * jetSF - 1.0, 0.0)));
-                }
-                if (tree->event_ == printEvent) {
-                    std::cout << "------------------------" << std::endl;
-                    std::cout << "  JetInd: " << jetInd << std::endl;
-                    std::cout << "  DoJetSmear: " << smearJetPt << std::endl;
-                    std::cout << "  GenIdx: " << genIdx << std::endl;
-                    std::cout << "  jetEta: " << tree->jetEta_[jetInd] << std::endl;
-                    std::cout << "  jetSF: "  << jetSF << std::endl;
-                    std::cout << "  JetSmear: " << jetSmearFactor << std::endl;
-                    std::cout<<"SystVariation : "<< systVariation <<std::endl; 
-                }
-                if (smearJetPt) {
-                    pt = pt * jetSmearFactor;
-                    tree->jetPt_[jetInd] = pt;
-                }
+                if (!jetCorrector_) throw std::logic_error("JetCorrector has not been configured");
+                const GenJetView gen{tree->nGenJet_, tree->GenJet_pt_, tree->GenJet_eta_, tree->GenJet_phi_};
+                const auto corrected = jetCorrector_->smear(tree->jetBranches().view(), jetInd, gen,
+                    tree->rho_, systVariation, smearJetPt, generator);
+                pt = corrected.pt;
+                resolution = corrected.resolution;
+                jetSmearFactor = corrected.smear;
+                if (smearJetPt) tree->jetPt_[jetInd] = pt;
             }
-
-            // Check for overlap with selected leptons and photons.
-            bool passDrLepJet = true;
-            for (const auto& eleInd : electrons) {
-                double dRVal = dR(eta, phi, tree->eleEta_[eleInd], tree->elePhi_[eleInd]);
-                dRJetEle.push_back(dRVal);
-                if (dRVal < 0.4)
-                    passDrLepJet = false;
-            }
-            for (const auto& muInd : muons) {
-                double dRVal = dR(eta, phi, tree->muEta_[muInd], tree->muPhi_[muInd]);
-                dRJetMu.push_back(dRVal);
-                if (dRVal < 0.4)
-                    passDrLepJet = false;
-            }
-            bool passDrPhoJet = true;
-            for (const auto& phoInd : photons) {
-                double dRVal = dR(eta, phi, tree->phoEta_[phoInd], tree->phoPhi_[phoInd]);
-                dRJetPho.push_back(dRVal);
-                if (dRVal < 0.4)
-                    passDrPhoJet = false;
-            }
-            bool passDrAk8 = true;
-            if (!skipAk4Ak8Dr) {
-                for (const auto& fatJetInd : fatJets) {
-                    double dRVal = dR(eta, phi, tree->fatJetEta_[fatJetInd], tree->fatJetPhi_[fatJetInd]);
-                    dRJetAK8.push_back(dRVal);
-                    if (dRVal < 1.6)
-                        passDrAk8 = false;
-                }
-            }
-            bool jetPresel = (pt >= 30.0 &&
-                              std::abs(eta) <= 2.4 &&
-                              jetIdPass &&
-                              passDrLepJet &&
-                              passDrPhoJet &&
-                              passDrAk8);
-            if (jetPresel) {
-                jets.push_back(jetInd);
-                jetResolution.push_back(resolution);
-                jetSmear.push_back(jetSmearFactor);
-                if (tree->jetBtagDeepB_[jetInd] > btagCut) {
-                    bJets.push_back(jetInd);
-                    jetIsTagged.push_back(true);
-                } else {
-                    jetIsTagged.push_back(false);
-                }
-            }
-            if (tree->event_ == printEvent) {
-                std::cout << " jet pt = "  << pt
-                          << " eta = "     << eta
-                          << " phi = "     << phi
-                          << " jetID = "   << jetIdPass
-                          << " presel = "  << jetPresel
-                          << " btag = "    << (tree->jetBtagDeepB_[jetInd] > btagCut)
-                          << std::endl;
-            }
+            kinematics.push_back({pt, resolution, jetSmearFactor, jetIdPass});
         }
     }
+    const JetOverlapViews overlaps{
+        {tree->nEle_, tree->eleEta_, tree->elePhi_, electrons},
+        {tree->nMuon_, tree->muEta_, tree->muPhi_, muons},
+        {tree->nPho_, tree->phoEta_, tree->phoPhi_, photons},
+        {tree->nFatJet_, tree->fatJetEta_, tree->fatJetPhi_, fatJets}, skipAk4Ak8Dr};
+    auto selected = jetSelector_->select(tree->jetBranches().view(), kinematics, overlaps, btagCut);
+    jets = std::move(selected.jets); bJets = std::move(selected.bJets);
+    jetResolution = std::move(selected.resolution); jetSmear = std::move(selected.smear);
+    jetIsTagged = std::move(selected.tagged);
+    dRJetEle = std::move(selected.drElectrons); dRJetMu = std::move(selected.drMuons);
+    dRJetPho = std::move(selected.drPhotons); dRJetAK8 = std::move(selected.drAK8);
 }
 
 void Selector::filterFatJets() {

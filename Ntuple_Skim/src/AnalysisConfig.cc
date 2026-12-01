@@ -170,8 +170,70 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
         if (result.photonCorrections.vetoBarrelBin < 1 || result.photonCorrections.vetoEndcapBin < 1)
             throw std::runtime_error("Photon veto histogram bins must be positive integers");
 
+        const auto js = read(base / "JetSelector.json");
+        keys(js, {"schema_version", "min_pt_GeV", "max_abs_eta", "min_jet_id", "min_pu_id",
+                  "pu_id_max_pt_GeV", "min_lepton_delta_r", "min_photon_delta_r", "min_ak8_delta_r",
+                  "max_multiplicity_exclusive", "btag_cuts"}, "JetSelector");
+        keys(js.at("btag_cuts"), eras, "JetSelector btag cuts");
+        result.jetSelection = {js.at("min_pt_GeV").get<double>(), js.at("max_abs_eta").get<double>(),
+            js.at("pu_id_max_pt_GeV").get<double>(), js.at("min_lepton_delta_r").get<double>(),
+            js.at("min_photon_delta_r").get<double>(), js.at("min_ak8_delta_r").get<double>(),
+            js.at("btag_cuts").at(era).get<double>(), integer(js.at("min_jet_id")),
+            integer(js.at("min_pu_id")), integer(js.at("max_multiplicity_exclusive"))};
+        const auto& jet = result.jetSelection;
+        for (double value : {jet.minPt, jet.maxAbsEta, jet.puIdMaxPt, jet.minLeptonDR, jet.minPhotonDR, jet.minAK8DR})
+            positive(value, "jet selection threshold");
+        if (!std::isfinite(jet.btagCut) || jet.btagCut < 0 || jet.btagCut > 1 || jet.minJetId < 0 ||
+            jet.minPuId < 0 || jet.maxMultiplicityExclusive < 1 || jet.maxMultiplicityExclusive > 200)
+            throw std::runtime_error("Invalid jet ID, b-tag cut or multiplicity limit");
+
+        const auto jc = read(base / "JetCorrector.json");
+        keys(jc, {"schema_version", "matching_delta_r", "matching_n_sigma", "jec_min_pt_GeV", "jec_max_abs_eta", "eras"}, "JetCorrector");
+        keys(jc.at("eras"), eras, "JetCorrector eras");
+        const auto& j = jc.at("eras").at(era);
+        keys(j, {"file", "jec_compound", "jec_uncertainty_prefix", "jec_uncertainty_suffix", "jer_scale_factor", "jer_resolution"}, "JetCorrector " + era);
+        const auto text = [](const Json& value) {
+            auto s = value.get<std::string>();
+            if (s.empty()) throw std::runtime_error("Empty correction reference");
+            return s;
+        };
+        result.jetCorrections = {text(j.at("file")), text(j.at("jec_compound")),
+            text(j.at("jec_uncertainty_prefix")), text(j.at("jec_uncertainty_suffix")),
+            text(j.at("jer_scale_factor")), text(j.at("jer_resolution")),
+            jc.at("matching_delta_r").get<double>(), jc.at("matching_n_sigma").get<double>(),
+            jc.at("jec_min_pt_GeV").get<double>(), jc.at("jec_max_abs_eta").get<double>()};
+        for (double value : {result.jetCorrections.matchingDR, result.jetCorrections.matchingNSigma,
+                            result.jetCorrections.jecMinPt, result.jetCorrections.jecMaxAbsEta})
+            positive(value, "jet correction threshold");
+
+        const auto bc = read(base / "BTagCorrector.json");
+        keys(bc, {"schema_version", "heavy_correction", "light_correction", "working_point", "max_sf_pt_GeV",
+                  "max_efficiency_pt_GeV", "top_sample_tokens", "efficiency_histograms", "eras"}, "BTagCorrector");
+        keys(bc.at("eras"), eras, "BTagCorrector eras");
+        const auto& b = bc.at("eras").at(era);
+        keys(b, {"file", "efficiency_file"}, "BTagCorrector " + era);
+        auto& tag = result.btagCorrections;
+        tag.file = text(b.at("file")); tag.efficiencyFile = text(b.at("efficiency_file"));
+        tag.heavyCorrection = text(bc.at("heavy_correction")); tag.lightCorrection = text(bc.at("light_correction"));
+        tag.workingPoint = text(bc.at("working_point"));
+        tag.maxSFPt = bc.at("max_sf_pt_GeV").get<double>();
+        tag.maxEfficiencyPt = bc.at("max_efficiency_pt_GeV").get<double>();
+        positive(tag.maxSFPt, "b-tag max SF pT"); positive(tag.maxEfficiencyPt, "b-tag max efficiency pT");
+        if (tag.maxEfficiencyPt > tag.maxSFPt) throw std::runtime_error("Efficiency pT clamp exceeds SF clamp");
+        const auto& tokens = bc.at("top_sample_tokens");
+        if (!tokens.is_array() || tokens.empty()) throw std::runtime_error("Expected nonempty b-tag sample token array");
+        for (const auto& token : tokens) tag.topSampleTokens.push_back(text(token));
+        const auto& groups = bc.at("efficiency_histograms");
+        keys(groups, {"Top", "Other"}, "BTagCorrector efficiency groups");
+        const auto histograms = [&](const std::string& group) {
+            const auto& names = groups.at(group);
+            keys(names, {"light", "c", "b"}, "BTagCorrector " + group);
+            return std::array<std::string, 3>{text(names.at("light")), text(names.at("c")), text(names.at("b"))};
+        };
+        tag.topHistograms = histograms("Top"); tag.otherHistograms = histograms("Other");
+
         const auto branches = read(base / "Branches.json");
-        keys(branches, {"schema_version", "muon", "electron", "photon"}, "Branches");
+        keys(branches, {"schema_version", "muon", "electron", "photon", "jet"}, "Branches");
         const std::set<std::string> fields{"count", "charge", "pt", "eta", "phi", "mass",
             "medium_id", "tight_id", "high_pt_id", "high_purity", "tk_iso_id",
             "pf_rel_iso", "tk_rel_iso", "is_pf", "is_global", "is_tracker", "dxy", "dz"};
@@ -206,6 +268,17 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
             if (value.name.empty() || !value.required || !names.insert(value.name).second)
                 throw std::runtime_error("Photon branches must be required, nonempty and unique: " + field);
             result.photonBranches.emplace(field, std::move(value));
+        }
+        const std::set<std::string> jetFields{"count", "pt", "eta", "phi", "mass", "qgl", "raw_factor", "area",
+            "mu_ef", "btag", "id", "pu_id", "hadron_flavor", "gen_jet_index"};
+        keys(branches.at("jet"), jetFields, "jet branches");
+        for (const auto& field : jetFields) {
+            const auto& b = branches.at("jet").at(field);
+            keys(b, {"name", "required"}, "jet branch " + field);
+            BranchInput value{b.at("name").get<std::string>(), b.at("required").get<bool>()};
+            if (value.name.empty() || !value.required || !names.insert(value.name).second)
+                throw std::runtime_error("Jet branches must be required, nonempty and unique: " + field);
+            result.jetBranches.emplace(field, std::move(value));
         }
         return result;
     } catch (const std::exception& error) {
