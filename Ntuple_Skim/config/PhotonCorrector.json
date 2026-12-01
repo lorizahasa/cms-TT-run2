@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "veto_eta_boundary": 1.5,
+  "veto_barrel_bin": 1,
+  "veto_endcap_bin": 4,
+  "eras": {
+    "2016Pre": {
+      "identification": {"file": "weight/PhoSF/egammaEffi.txt_EGM2D_Pho_wp80_UL16.root", "histogram": "EGamma_SF2D"},
+      "pixel_seed": {"file": "weight/PhoSF/HasPix_SummaryPlot_UL16_preVFP.root", "histogram": "MVAID/SF_HasPix_MVAID"},
+      "electron_veto": {"file": "weight/PhoSF/CSEV_SummaryPlot_UL16_preVFP.root", "histogram": "MVAID/SF_CSEV_MVAID"}
+    },
+    "2016Post": {
+      "identification": {"file": "weight/PhoSF/egammaEffi.txt_EGM2D_Pho_MVA80_UL16_postVFP.root", "histogram": "EGamma_SF2D"},
+      "pixel_seed": {"file": "weight/PhoSF/HasPix_SummaryPlot_UL16_postVFP.root", "histogram": "MVAID/SF_HasPix_MVAID"},
+      "electron_veto": {"file": "weight/PhoSF/CSEV_SummaryPlot_UL16_postVFP.root", "histogram": "MVAID/SF_CSEV_MVAID"}
+    },
+    "2017": {
+      "identification": {"file": "weight/PhoSF/egammaEffi.txt_EGM2D_PHO_MVA80_UL17.root", "histogram": "EGamma_SF2D"},
+      "pixel_seed": {"file": "weight/PhoSF/HasPix_SummaryPlot_UL17.root", "histogram": "MVAID/SF_HasPix_MVAID"},
+      "electron_veto": {"file": "weight/PhoSF/CSEV_SummaryPlot_UL17.root", "histogram": "MVAID/SF_CSEV_MVAID"}
+    },
+    "2018": {
+      "identification": {"file": "weight/PhoSF/egammaEffi.txt_EGM2D_Pho_wp80.root_UL18.root", "histogram": "EGamma_SF2D"},
+      "pixel_seed": {"file": "weight/PhoSF/HasPix_SummaryPlot_UL18.root", "histogram": "MVAID/SF_HasPix_MVAID"},
+      "electron_veto": {"file": "weight/PhoSF/CSEV_SummaryPlot_UL18.root", "histogram": "MVAID/SF_CSEV_MVAID"}
+    }
+  }
+}

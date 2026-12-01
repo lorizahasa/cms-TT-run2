@@ -1,0 +1,22 @@
+Photon Ntuple components and JSON configuration
+
+- Extract PhotonBranches, PhotonSelector and PhotonCorrector into small
+  .cc/.h pairs, retaining the current selections and correction inputs.
+- Store thresholds, veto/VID settings, branch names, correction maps and
+  veto-map bin conventions in JSON. Keep physics algorithms in C++.
+- Check photon input types/count shapes at file transitions and guard array
+  capacity before payload reads. Require generator matching only in MC.
+- Own validated calibration histograms and close their source files.
+- Preserve nominal/loose collection overlap, lepton-distance ordering,
+  SF variation arithmetic, data behavior and the existing ROOT schema.
+- Remove the superseded PhotonSF reader and unused photon tables/method
+  declarations from the active Selector header. Git history retains them.
+- Record the safety changes in Ntuple_Skim/fixed_bug.txt. Physics questions
+  remain deferred until the restructuring is complete.
+
+Local validation compares the same 11 saved 2016Post cases after the electron
+extraction, with focused selection/SF/configuration and branch-contract checks.
+All 11 cases match exactly, including selected counts, schemas, cutflows and
+all saved branches, covering 977,608 processed skim entries. Focused checks
+include 16,002 selection/distance cases and 1,716 exact SF comparisons across
+all four eras. No calibration prescription or physics selection is changed.

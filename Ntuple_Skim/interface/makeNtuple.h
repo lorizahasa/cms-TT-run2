@@ -38,7 +38,7 @@
 #include "ReaderLumiSF.h"
 #include "MuonCorrector.h"
 #include "ElectronCorrector.h"
-#include "ReaderPhoSF.h"
+#include "PhotonCorrector.h"
 #include "ReaderLumiMask.h"
 
 #include "OverlapRemove.h"
@@ -77,7 +77,7 @@ class makeNtuple {
     std::unique_ptr<MuonCorrector> muCorrector_;
     std::unique_ptr<ElectronCorrector> eleCorrector_;
     LumiMask* lumiMask;
-    PhotonSF* phoSF;
+    std::unique_ptr<PhotonCorrector> phoCorrector_;
 
     TH2D* l_eff;
     TH2D* c_eff;

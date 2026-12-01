@@ -145,7 +145,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     cout << "HERE: "<<year<< endl;          
     const char* configDirectory = std::getenv("NTUPLE_CONFIG_DIR");
     const auto config = AnalysisConfig::load(configDirectory ? configDirectory : "config", year);
-    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches, config.electronBranches);
+    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches, config.electronBranches, config.photonBranches);
     pos = sampleType.find("__");
     if (pos != std::string::npos){
 	systematicType = sampleType.substr(pos+2,sampleType.length());
@@ -190,33 +190,7 @@ makeNtuple::makeNtuple(int ac, char** av)
 
     eleCorrector_ = std::make_unique<ElectronCorrector>(config.electronCorrections);
 
-    //--------------------------
-    //Photon SFs
-    //--------------------------
-    //https://twiki.cern.ch/twiki/bin/view/CMS/EgammaUL2016To2018
-    //ID files
-    std::map<std::string, string> phoIDFiles;
-    string comPhoID = "weight/PhoSF/egammaEffi.txt_EGM2D_";
-    phoIDFiles["2016Pre"]  = comPhoID+"Pho_wp80_UL16.root";
-    phoIDFiles["2016Post"] = comPhoID+"Pho_MVA80_UL16_postVFP.root";
-    phoIDFiles["2017"]        = comPhoID+"PHO_MVA80_UL17.root";
-    phoIDFiles["2018"]        = comPhoID+"Pho_wp80.root_UL18.root";
-    //Electron veto (reject photon which has pixel seed)
-    std::map<std::string, string> phoPSFiles;
-    string comPhoPS = "weight/PhoSF/HasPix_SummaryPlot_";
-    phoPSFiles["2016Pre"]  = comPhoPS+"UL16_preVFP.root";
-    phoPSFiles["2016Post"] = comPhoPS+"UL16_postVFP.root";
-    phoPSFiles["2017"]        = comPhoPS+"UL17.root"; 
-    phoPSFiles["2018"]        = comPhoPS+"UL18.root"; 
-    //Electron veto (conversion safe EV)
-    std::map<std::string, string> phoCSFiles;
-    string comPhoCS = "weight/PhoSF/CSEV_SummaryPlot_";
-    phoCSFiles["2016Pre"]  = comPhoCS+"UL16_preVFP.root";
-    phoCSFiles["2016Post"] = comPhoCS+"UL16_postVFP.root";
-    phoCSFiles["2017"]        = comPhoCS+"UL17.root"; 
-    phoCSFiles["2018"]        = comPhoCS+"UL18.root"; 
-    //Initiate the phton SF reader
-	phoSF = new PhotonSF(phoIDFiles[year], phoPSFiles[year], phoCSFiles[year]);
+    phoCorrector_ = std::make_unique<PhotonCorrector>(config.photonCorrections);
 
     //--------------------------
     //BTag SF in loadBtagEff() and getBtagSF_1a()
@@ -366,6 +340,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     selector = new Selector();
     selector->configureMuonSelection(config.muonSelection);
     selector->configureElectronSelection(config.electronSelection);
+    selector->configurePhotonSelection(config.photonSelection);
     evtPick = new EventPick("");
     selector->year = year;
     evtPick->year = year;
@@ -1194,25 +1169,21 @@ void makeNtuple::FillEvent(std::string year){
             _phoEffWeight_Do.push_back(1.);
             _phoEffWeight_Up.push_back(1.);
         } else {
-            vector<double> phoWeights = phoSF->getPhoSFs(tree->phoEt_[phoInd],tree->phoEta_[phoInd],1, tree->event_==eventNum);
-            vector<double> phoWeights_Do = phoSF->getPhoSFs(tree->phoEt_[phoInd],tree->phoEta_[phoInd],0, tree->event_==eventNum);
-            vector<double> phoWeights_Up = phoSF->getPhoSFs(tree->phoEt_[phoInd],tree->phoEta_[phoInd],2, tree->event_==eventNum);
-        
-            _phoEffWeight.push_back(phoWeights.at(0));
-            _phoEffWeight_Do.push_back(phoWeights_Do.at(0));
-            _phoEffWeight_Up.push_back(phoWeights_Up.at(0));
-        
-            _phoEffWeight_Id.push_back(phoWeights.at(1));
-            _phoEffWeight_Id_Do.push_back(phoWeights_Do.at(1));
-            _phoEffWeight_Id_Up.push_back(phoWeights_Up.at(1));
-        
-            _phoEffWeight_PS.push_back(phoWeights.at(2));
-            _phoEffWeight_PS_Do.push_back(phoWeights_Do.at(2));
-            _phoEffWeight_PS_Up.push_back(phoWeights_Up.at(2));
-
-            _phoEffWeight_CS.push_back(phoWeights.at(3));
-            _phoEffWeight_CS_Do.push_back(phoWeights_Do.at(3));
-            _phoEffWeight_CS_Up.push_back(phoWeights_Up.at(3));
+            const auto nominal = phoCorrector_->evaluate(tree->phoEt_[phoInd], tree->phoEta_[phoInd], PhotonVariation::Nominal);
+            const auto down = phoCorrector_->evaluate(tree->phoEt_[phoInd], tree->phoEta_[phoInd], PhotonVariation::Down);
+            const auto up = phoCorrector_->evaluate(tree->phoEt_[phoInd], tree->phoEta_[phoInd], PhotonVariation::Up);
+            _phoEffWeight.push_back(nominal.total);
+            _phoEffWeight_Do.push_back(down.total);
+            _phoEffWeight_Up.push_back(up.total);
+            _phoEffWeight_Id.push_back(nominal.identification);
+            _phoEffWeight_Id_Do.push_back(down.identification);
+            _phoEffWeight_Id_Up.push_back(up.identification);
+            _phoEffWeight_PS.push_back(nominal.pixelSeed);
+            _phoEffWeight_PS_Do.push_back(down.pixelSeed);
+            _phoEffWeight_PS_Up.push_back(up.pixelSeed);
+            _phoEffWeight_CS.push_back(nominal.electronVeto);
+            _phoEffWeight_CS_Do.push_back(down.electronVeto);
+            _phoEffWeight_CS_Up.push_back(up.electronVeto);
         }
         _phoMassLepGamma.push_back( (phoVector+lepVector).M() );
 

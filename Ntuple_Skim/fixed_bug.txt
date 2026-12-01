@@ -144,3 +144,52 @@ error. Nonzero bin errors are present in each era and pT interval. Establish
 whether these represent an independent uncertainty before changing the rule;
 this code inspection alone does not prove double counting. Exact diagnostics
 are saved in trigger_map_diagnostics.json in the local electron comparison dir.
+
+NT008 -- Photon calibration ownership and validation
+Previous behavior: unchecked ROOT file/object dereferences could crash, the
+files stayed open, and histogram pointers relied on fixed TH1F/TH2F casts.
+Fix: PhotonCorrector checks dimensions, owns detached TH1/TH2 maps, closes
+the input files and checks configured veto bins before evaluating them.
+Nonfinite inputs/results and missing/incompatible maps produce contextual
+errors. The old calibration files, bin rules and variation arithmetic remain.
+Measured effect: 1,716 exact comparisons of total/ID/pixel-seed/electron-veto
+SFs across four eras, eleven pT values, thirteen signed eta values and all
+three variations. These include the veto eta boundary and out-of-range cases.
+Calibration-file closure and missing file/map/dimension/bin checks pass.
+
+NT009 -- Photon branch schema and payload counts were unchecked
+Previous behavior: incompatible photon branches could continue after ROOT
+errors; no dedicated count guard preceded the fixed-size photon array reads.
+Fix: PhotonBranches validates required types, scalar/array shapes and count
+leaves at file transitions, then reads nPhoton before any array payload.
+Counts above capacity 100 are errors; no silent skipping or truncation.
+The generator index remains MC-only; missing data generator fields are valid.
+Measured effect: valid/repeated/zero/100-photon entries pass. Missing fields,
+wrong types, 101-photon payloads, wrong count leaves, extra dimensions, a bad
+second file and missing MC generator indices are rejected in local fixtures.
+Data do not expose generator storage. PhotonSelector also rejects invalid
+selected-lepton indices before accessing the corresponding arrays.
+
+Photon selection/configuration extraction
+-----------------------------------------
+PhotonBranches, PhotonSelector and PhotonCorrector separate access, selection
+and calibration evaluation. JSON stores settings; C++ retains the algorithms.
+Both the nominal and loose photon collections and the lepton-distance outputs
+match the old algorithm in 16,002 focused cases. Collections may overlap and
+the original all-photon distance ordering is retained. Data total SFs stay at
+unity and their component SF vectors remain empty, as in the reference.
+Removed unused photon cut/area tables and unused photon method declarations
+from the active Selector header. They were not used by the current MVA/VID
+selection. All originals remain recoverable from commit 8308d1b; OldSelector.h
+also retains the legacy tables.
+No physics correction or selection prescription is changed in this extraction.
+Local records: local_runs/photon_srp_2016Post_20261201/.
+Final measured result: all 11 saved 2016Post cases match the post-electron
+reference (8308d1b) exactly. Input identities, selected counts, output schemas,
+cutflow histograms and all saved scalar/vector branches match (179 MC branches;
+128 data branches). This covers 977,608 processed skim entries across both
+channels, two signal spins, ttbar, ttgamma, ZZ, data and JEC/JER cases.
+All ten malformed photon configurations fail before event input is accessed.
+The source/config/executable match the frozen comparison snapshot. Results
+are in refactor/comparisons.json; regression agreement does not resolve the
+physics questions deferred until after the restructuring.

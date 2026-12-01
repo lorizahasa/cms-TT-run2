@@ -144,8 +144,34 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
         positive(out.vertexDown, "electron vertex down");
         positive(out.vertexUp, "electron vertex up");
 
+        const auto ps = read(base / "PhotonSelector.json");
+        keys(ps, {"schema_version", "min_pt_GeV", "max_abs_eta", "min_lepton_delta_r",
+                  "reject_pixel_seed", "require_electron_veto", "loose_vid_level"}, "PhotonSelector");
+        result.photonSelection = {ps.at("min_pt_GeV").get<double>(), ps.at("max_abs_eta").get<double>(),
+            ps.at("min_lepton_delta_r").get<double>(), ps.at("reject_pixel_seed").get<bool>(),
+            ps.at("require_electron_veto").get<bool>(), integer(ps.at("loose_vid_level"))};
+        const auto& photon = result.photonSelection;
+        positive(photon.minPt, "photon min_pt_GeV");
+        positive(photon.maxAbsEta, "photon max_abs_eta");
+        positive(photon.minLeptonDR, "photon min_lepton_delta_r");
+        if (photon.looseVIDLevel < 1 || photon.looseVIDLevel > 3)
+            throw std::runtime_error("Photon loose VID level must be 1, 2 or 3");
+
+        const auto pc = read(base / "PhotonCorrector.json");
+        keys(pc, {"schema_version", "eras", "veto_eta_boundary", "veto_barrel_bin", "veto_endcap_bin"}, "PhotonCorrector");
+        keys(pc.at("eras"), eras, "PhotonCorrector eras");
+        const auto& cp = pc.at("eras").at(era);
+        keys(cp, {"identification", "pixel_seed", "electron_veto"}, "PhotonCorrector " + era);
+        result.photonCorrections = {histogram(cp.at("identification"), "photon identification"),
+            histogram(cp.at("pixel_seed"), "photon pixel-seed veto"),
+            histogram(cp.at("electron_veto"), "photon electron veto"),
+            pc.at("veto_eta_boundary").get<double>(), integer(pc.at("veto_barrel_bin")), integer(pc.at("veto_endcap_bin"))};
+        positive(result.photonCorrections.vetoEtaBoundary, "photon veto_eta_boundary");
+        if (result.photonCorrections.vetoBarrelBin < 1 || result.photonCorrections.vetoEndcapBin < 1)
+            throw std::runtime_error("Photon veto histogram bins must be positive integers");
+
         const auto branches = read(base / "Branches.json");
-        keys(branches, {"schema_version", "muon", "electron"}, "Branches");
+        keys(branches, {"schema_version", "muon", "electron", "photon"}, "Branches");
         const std::set<std::string> fields{"count", "charge", "pt", "eta", "phi", "mass",
             "medium_id", "tight_id", "high_pt_id", "high_purity", "tk_iso_id",
             "pf_rel_iso", "tk_rel_iso", "is_pf", "is_global", "is_tracker", "dxy", "dz"};
@@ -169,6 +195,17 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
             if (value.name.empty() || !value.required || !names.insert(value.name).second)
                 throw std::runtime_error("Electron branches must be required, nonempty and unique: " + field);
             result.electronBranches.emplace(field, std::move(value));
+        }
+        const std::set<std::string> photonFields{"count", "pt", "eta", "phi", "pf_rel_iso", "pf_rel_ch_iso",
+            "cut_based_id", "vid_bitmap", "pixel_seed", "electron_veto", "mva_wp80", "gen_part_index"};
+        keys(branches.at("photon"), photonFields, "photon branches");
+        for (const auto& field : photonFields) {
+            const auto& b = branches.at("photon").at(field);
+            keys(b, {"name", "required"}, "photon branch " + field);
+            BranchInput value{b.at("name").get<std::string>(), b.at("required").get<bool>()};
+            if (value.name.empty() || !value.required || !names.insert(value.name).second)
+                throw std::runtime_error("Photon branches must be required, nonempty and unique: " + field);
+            result.photonBranches.emplace(field, std::move(value));
         }
         return result;
     } catch (const std::exception& error) {

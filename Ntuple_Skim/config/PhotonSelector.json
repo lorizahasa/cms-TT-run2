@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "min_pt_GeV": 20.0,
+  "max_abs_eta": 1.4442,
+  "min_lepton_delta_r": 0.4,
+  "reject_pixel_seed": true,
+  "require_electron_veto": true,
+  "loose_vid_level": 2
+}

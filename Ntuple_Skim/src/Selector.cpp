@@ -124,60 +124,20 @@ void Selector::filterElectrons() {
     }
 }
 
+void Selector::configurePhotonSelection(const PhotonSelectionConfig& config) {
+    photonSelector_ = std::make_unique<PhotonSelector>(config);
+}
+
 void Selector::filterPhotons() {
+    if (!photonSelector_) throw std::logic_error("PhotonSelector has not been configured");
+    auto selected = photonSelector_->select(tree->photonBranches().view(),
+        tree->electronBranches().view(), electrons, tree->muonBranches().view(), muons);
+    photons = std::move(selected.prompt);
+    loosePhotons = std::move(selected.loose);
+    dRPhoEle = std::move(selected.drElectrons);
+    dRPhoMu = std::move(selected.drMuons);
     if (tree->event_ == printEvent) {
-        std::cout << "Found Event, Starting Photons" << std::endl;
-        std::cout << " nPho = " << tree->nPho_ << std::endl;
-    }
-    for (int phoInd = 0; phoInd < tree->nPho_; ++phoInd) {
-        double et   = tree->phoEt_[phoInd];
-        double eta  = tree->phoEta_[phoInd];
-        double absEta = std::abs(eta);
-        double phi  = tree->phoPhi_[phoInd];
-        bool passDrLepPho = true;
-
-        // Check dR between photon and selected electrons.
-        for (const auto& eleInd : electrons) {
-            double dRVal = dR(eta, phi, tree->eleEta_[eleInd], tree->elePhi_[eleInd]);
-            dRPhoEle.push_back(dRVal);
-            if (dRVal < 0.4)
-                passDrLepPho = false;
-        }
-        // Check dR between photon and selected muons.
-        for (const auto& muInd : muons) {
-            double dRVal = dR(eta, phi, tree->muEta_[muInd], tree->muPhi_[muInd]);
-            dRPhoMu.push_back(dRVal);
-            if (dRVal < 0.4)
-                passDrLepPho = false;
-        }
-        bool passPhoId    = tree->phoMVAId_WP80_[phoInd]; // tight photon ID
-        bool hasPixelSeed = tree->phoPixelSeed_[phoInd];
-        bool phoEleVeto   = tree->phoEleVeto_[phoInd];
-        bool phoPresel    = (et >= 20.0 &&
-                             absEta <= 1.4442 &&
-                             !hasPixelSeed &&
-                             phoEleVeto &&
-                             passDrLepPho);
-        // Parse additional cut bits (using a helper function from Utils).
-        std::vector<bool> cutBasedID_split = parsePhotonVIDCuts(tree->phoVidWPBitmap_[phoInd], 2);
-        bool passMediumIDNoChIsoOrSIEIE = cutBasedID_split[1] &&
-                                          cutBasedID_split[4] &&
-                                          cutBasedID_split[5];
-        if (phoPresel && passPhoId)
-            photons.push_back(phoInd);
-        if (phoPresel && passMediumIDNoChIsoOrSIEIE)
-            loosePhotons.push_back(phoInd);
-
-        if (tree->event_ == printEvent) {
-            std::cout << "-- Photon " << phoInd 
-                      << " pt = " << et 
-                      << " eta = " << eta 
-                      << " phi = " << phi 
-                      << " presel = " << phoPresel 
-                      << " drLep = " << passDrLepPho 
-                      << " medID = " << passPhoId 
-                      << std::endl;
-        }
+        std::cout << "Photon prompt/loose selection: " << photons.size() << "/" << loosePhotons.size() << std::endl;
     }
 }
 

@@ -2,9 +2,11 @@
 #include "../interface/EventTree.h"
 #include "../interface/MuonBranches.h"
 #include "../interface/ElectronBranches.h"
+#include "../interface/PhotonBranches.h"
 
 EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames,
-                     const MuonBranchConfig& muonConfig, const ElectronBranchConfig& electronConfig){
+                     const MuonBranchConfig& muonConfig, const ElectronBranchConfig& electronConfig,
+                     const PhotonBranchConfig& photonConfig){
     auto input = std::make_unique<TChain>("Events");
     chain = input.get();
 
@@ -198,43 +200,8 @@ EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, ch
         chain->SetBranchAddress("FatJet_hadronFlavour", &fatJetHadFlvr_);
     }
 
-    // // photons
-    chain->SetBranchStatus("nPhoton",1);
-    chain->SetBranchAddress("nPhoton", &nPho_);
-
-    chain->SetBranchStatus("Photon_pt",1);
-    chain->SetBranchAddress("Photon_pt", &phoEt_);
-	
-    chain->SetBranchStatus("Photon_eta",1);
-    chain->SetBranchAddress("Photon_eta", &phoEta_);
-
-    chain->SetBranchStatus("Photon_phi",1);
-    chain->SetBranchAddress("Photon_phi", &phoPhi_);
-	
-	chain->SetBranchStatus("Photon_cutBased",1);
-	chain->SetBranchAddress("Photon_cutBased", &phoIDcutbased_);
-
-    chain->SetBranchStatus("Photon_pfRelIso03_all",1);
-    chain->SetBranchAddress("Photon_pfRelIso03_all", &phoPFRelIso_);
-
-    chain->SetBranchStatus("Photon_pfRelIso03_chg",1);
-    chain->SetBranchAddress("Photon_pfRelIso03_chg", &phoPFRelChIso_);
-
-    chain->SetBranchStatus("Photon_vidNestedWPBitmap",1);
-    chain->SetBranchAddress("Photon_vidNestedWPBitmap", &phoVidWPBitmap_);
-
-    chain->SetBranchStatus("Photon_pixelSeed",1);
-    chain->SetBranchAddress("Photon_pixelSeed", &phoPixelSeed_);
-
-    if (!isData_){
-	chain->SetBranchStatus("Photon_genPartIdx",1);
-	chain->SetBranchAddress("Photon_genPartIdx", &phoGenPartIdx_);
-    }
-    chain->SetBranchStatus("Photon_electronVeto",1);
-    chain->SetBranchAddress("Photon_electronVeto", &phoEleVeto_);
-	
-    chain->SetBranchStatus("Photon_mvaID_WP80",1);
-    chain->SetBranchAddress("Photon_mvaID_WP80", &phoMVAId_WP80_);
+    photonBranches_ = std::make_unique<PhotonBranches>(*this, photonConfig, !isData_);
+    photonBranches_->bind(*chain);
 
     // Gen Partons
     if (!isData_){
@@ -332,6 +299,7 @@ Long64_t EventTree::GetEntries(){
 Int_t EventTree::GetEntry(Long64_t entry){
     muonBranches_->prepareEntry(*chain, entry);
     electronBranches_->prepareEntry(*chain, entry);
+    photonBranches_->prepareEntry(*chain, entry);
     chain->GetEntry(entry);
     return chain->GetEntries();
 }
@@ -342,4 +310,8 @@ const MuonBranches& EventTree::muonBranches() const {
 
 const ElectronBranches& EventTree::electronBranches() const {
     return *electronBranches_;
+}
+
+const PhotonBranches& EventTree::photonBranches() const {
+    return *photonBranches_;
 }

@@ -32,5 +32,19 @@
     "mini_pf_rel_iso": {"name": "Electron_miniPFRelIso_all", "required": true},
     "mva_iso_wp80": {"name": "Electron_mvaFall17V2Iso_WP80", "required": true},
     "mva_iso_wpl": {"name": "Electron_mvaFall17V2Iso_WPL", "required": true}
+  },
+  "photon": {
+    "count": {"name": "nPhoton", "required": true},
+    "pt": {"name": "Photon_pt", "required": true},
+    "eta": {"name": "Photon_eta", "required": true},
+    "phi": {"name": "Photon_phi", "required": true},
+    "pf_rel_iso": {"name": "Photon_pfRelIso03_all", "required": true},
+    "pf_rel_ch_iso": {"name": "Photon_pfRelIso03_chg", "required": true},
+    "cut_based_id": {"name": "Photon_cutBased", "required": true},
+    "vid_bitmap": {"name": "Photon_vidNestedWPBitmap", "required": true},
+    "pixel_seed": {"name": "Photon_pixelSeed", "required": true},
+    "electron_veto": {"name": "Photon_electronVeto", "required": true},
+    "mva_wp80": {"name": "Photon_mvaID_WP80", "required": true},
+    "gen_part_index": {"name": "Photon_genPartIdx", "required": true}
   }
 }

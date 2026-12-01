@@ -11,6 +11,7 @@
 
 class MuonBranches;
 class ElectronBranches;
+class PhotonBranches;
 
 using namespace std;
 const Int_t maxP = 600;
@@ -18,12 +19,14 @@ const Int_t maxP = 600;
 class EventTree{
  public:
     EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames,
-              const MuonBranchConfig& muonConfig, const ElectronBranchConfig& electronConfig);
+              const MuonBranchConfig& muonConfig, const ElectronBranchConfig& electronConfig,
+              const PhotonBranchConfig& photonConfig);
     ~EventTree();
     Long64_t GetEntries();
     Int_t GetEntry(Long64_t entry);
     const MuonBranches& muonBranches() const;
     const ElectronBranches& electronBranches() const;
+    const PhotonBranches& photonBranches() const;
     
     TChain* chain;
     
@@ -194,6 +197,7 @@ class EventTree{
 private:
     std::unique_ptr<MuonBranches> muonBranches_;
     std::unique_ptr<ElectronBranches> electronBranches_;
+    std::unique_ptr<PhotonBranches> photonBranches_;
     
 
 };
