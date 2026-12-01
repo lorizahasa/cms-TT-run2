@@ -1,7 +1,6 @@
 #include "../interface/JetCorrector.h"
 #include "../interface/Utils.h"
 #include <TRandom3.h>
-#include <TLorentzVector.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -41,17 +40,15 @@ JetCorrection JetCorrector::smear(const JetView& jets, UInt_t i, const GenJetVie
     return {correctedPt, resolution, factor};
 }
 
-void JetCorrector::applyJEC(const JetView& jets, Float_t* pt, Float_t* diagnostic,
-                          Float_t& metPt, Float_t& metPhi, double rho, const std::string& variation) const {
-    TLorentzVector met;
-    met.SetPtEtaPhiM(metPt, 0.0, metPhi, 0.0);
+std::vector<JetMomentumShift> JetCorrector::applyJEC(const JetView& jets, Float_t* pt, Float_t* diagnostic,
+                                                 double rho, const std::string& variation) const {
+    std::vector<JetMomentumShift> shifts;
+    shifts.reserve(jets.count);
     for (UInt_t i = 0; i < jets.count; ++i) {
         if (jets.pt[i] < config_.jecMinPt || std::fabs(jets.eta[i]) > config_.jecMaxAbsEta) continue;
+        const Float_t beforePt = jets.pt[i];
         const double rawPt = jets.pt[i] * (1. - jets.rawFactor[i]);
         auto corr = jec_->evaluate({jets.area[i], jets.eta[i], rawPt, rho});
-        TLorentzVector jet;
-        jet.SetPtEtaPhiM(jets.pt[i], jets.eta[i], jets.phi[i], 0.0);
-        met += jet;
         const auto unc = jecUncertainty_->evaluate({jets.eta[i], jets.pt[i]});
         // Preserve the existing additive uncertainty prescription for later review.
         if (variation == "down") corr -= unc;
@@ -59,9 +56,7 @@ void JetCorrector::applyJEC(const JetView& jets, Float_t* pt, Float_t* diagnosti
         const double jes = (1. - jets.rawFactor[i]) * corr;
         pt[i] = jets.pt[i] * jes;
         diagnostic[i] = jes; // Preserve the legacy Jet_muEF diagnostic overwrite.
-        jet.SetPtEtaPhiM(pt[i], jets.eta[i], jets.phi[i], 0.0);
-        met -= jet;
+        shifts.push_back({beforePt, pt[i], jets.eta[i], jets.phi[i]});
     }
-    metPt = met.Pt();
-    metPhi = met.Phi();
+    return shifts;
 }

@@ -26,6 +26,7 @@
 #include "BTagCorrector.h"
 #include "FatJetCorrector.h"
 #include "TopTagCorrector.h"
+#include "METCorrector.h"
 
 #include <iomanip>
 #include <cmath>
@@ -78,6 +79,7 @@ class makeNtuple {
 
     std::unique_ptr<FatJetCorrector> fatJetCorrector_;
     std::unique_ptr<TopTagCorrector> topTagCorrector_;
+    METCorrector metCorrector_;
     std::unique_ptr<MuonCorrector> muCorrector_;
     std::unique_ptr<ElectronCorrector> eleCorrector_;
     LumiMask* lumiMask;

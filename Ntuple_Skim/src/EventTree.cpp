@@ -5,11 +5,12 @@
 #include "../interface/PhotonBranches.h"
 #include "../interface/JetBranches.h"
 #include "../interface/FatJetBranches.h"
+#include "../interface/METBranches.h"
 
 EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames,
                      const MuonBranchConfig& muonConfig, const ElectronBranchConfig& electronConfig,
                      const PhotonBranchConfig& photonConfig, const JetBranchConfig& jetConfig,
-                     const FatJetBranchConfig& fatJetConfig){
+                     const FatJetBranchConfig& fatJetConfig, const METBranchConfig& metConfig){
     auto input = std::make_unique<TChain>("Events");
     chain = input.get();
 
@@ -82,13 +83,8 @@ EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, ch
 	chain->SetBranchAddress("nPSWeight", &nPSWeight_);
     }
 
-    // MET
-    chain->SetBranchStatus("MET_pt",1);
-    chain->SetBranchAddress("MET_pt", &MET_pt_);
-
-    chain->SetBranchStatus("MET_phi",1);
-    chain->SetBranchAddress("MET_phi", &MET_phi_);
-
+    metBranches_ = std::make_unique<METBranches>(*this, metConfig);
+    metBranches_->bind(*chain);
 
     electronBranches_ = std::make_unique<ElectronBranches>(*this, electronConfig);
     electronBranches_->bind(*chain);
@@ -199,6 +195,7 @@ Long64_t EventTree::GetEntries(){
 }
 
 Int_t EventTree::GetEntry(Long64_t entry){
+    metBranches_->prepareEntry(*chain, entry);
     muonBranches_->prepareEntry(*chain, entry);
     electronBranches_->prepareEntry(*chain, entry);
     photonBranches_->prepareEntry(*chain, entry);
@@ -226,4 +223,8 @@ const JetBranches& EventTree::jetBranches() const {
 
 const FatJetBranches& EventTree::fatJetBranches() const {
     return *fatJetBranches_;
+}
+
+const METBranches& EventTree::metBranches() const {
+    return *metBranches_;
 }

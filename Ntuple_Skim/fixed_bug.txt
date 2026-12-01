@@ -304,3 +304,35 @@ OPEN-A02: AK8 still uses the original AK4PFchs JER references, delta R < 0.2
 matching and pT-only smearing. Mass/soft-drop corrections are not introduced.
 The same top-tag SF is multiplied for every selected AK8 jet without an added
 truth-match requirement. Calibration applicability remains a later physics check.
+
+NT014 -- MET input scalar schema was unchecked
+Previous behavior: missing/mistyped MET_pt or MET_phi could continue after
+ROOT binding errors; array-shaped branches were not explicitly rejected.
+Fix: METBranches validates required Float_t scalars and their shape at each
+file transition, with contextual errors before event payload reads. MET names
+are configurable; neither field is assigned an invented fallback value.
+Focused fixtures check valid/repeated/zero MET, missing fields, wrong types,
+fixed/variable arrays, bad second files and requests beyond the input range.
+
+MET access and recoil extraction
+--------------------------------
+METCorrector now owns deterministic recoil propagation; JetCorrector returns
+the eligible before/after jet momenta instead of manipulating MET itself.
+The original per-jet vector-add/subtract order, massless-vector construction,
+final Float_t rounding and empty-list round trip are retained. Input jet-shift
+and MET nonfinite values are rejected on this propagation path.
+The caller still applies this only in the original MC JEC-variation path.
+No JER/AK8/lepton/photon/unclustered propagation, MET cut or neutrino/ST physics
+prescription is introduced or changed. Jet eligibility stays in JetCorrector
+settings; MET has no additional correction constants or empty JSON boilerplate.
+Local records: local_runs/met_srp_2016Post_20261201/.
+Measured result: 144 exact original JEC/MET comparisons across all four eras
+(Total/Absolute, nominal/up/down, empty/no-eligible jets, phi normalization,
+zero MET and cancellation cases). Four nonfinite-input cases are rejected.
+Eight scalar-schema/read-range fixture failures and six malformed MET branch
+configurations are rejected as expected.
+All 11 saved post-AK8 (d796bc5) 2016Post cases match exactly across 977,608
+processed skim entries: input identities, selected counts, schemas, cutflows
+and all saved scalar/vector branches (179 MC; 128 data). Current source/config/
+executable hashes match the frozen snapshot. Results: refactor/comparisons.json
+and final_verification.json. Deferred physics prescriptions remain unchanged.

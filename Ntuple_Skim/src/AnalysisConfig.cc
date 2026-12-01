@@ -269,7 +269,7 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
             throw std::runtime_error("Top-tag replacement pT exceeds clamp threshold");
 
         const auto branches = read(base / "Branches.json");
-        keys(branches, {"schema_version", "muon", "electron", "photon", "jet", "fatjet"}, "Branches");
+        keys(branches, {"schema_version", "muon", "electron", "photon", "jet", "fatjet", "met"}, "Branches");
         const std::set<std::string> fields{"count", "charge", "pt", "eta", "phi", "mass",
             "medium_id", "tight_id", "high_pt_id", "high_purity", "tk_iso_id",
             "pf_rel_iso", "tk_rel_iso", "is_pf", "is_global", "is_tracker", "dxy", "dz"};
@@ -326,6 +326,15 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
             if (!input.required || !names.insert(input.name).second)
                 throw std::runtime_error("FatJet branches must be required and unique: " + field);
             result.fatJetBranches.emplace(field, std::move(input));
+        }
+        keys(branches.at("met"), {"pt", "phi"}, "MET branches");
+        for (const std::string field : {"pt", "phi"}) {
+            const auto& value = branches.at("met").at(field);
+            keys(value, {"name", "required"}, "MET branch " + field);
+            BranchInput input{text(value.at("name")), value.at("required").get<bool>()};
+            if (!input.required || !names.insert(input.name).second)
+                throw std::runtime_error("MET branches must be required and unique: " + field);
+            result.metBranches.emplace(field, std::move(input));
         }
         return result;
     } catch (const std::exception& error) {

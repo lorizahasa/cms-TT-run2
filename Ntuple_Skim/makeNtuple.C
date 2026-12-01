@@ -145,7 +145,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     cout << "HERE: "<<year<< endl;          
     const char* configDirectory = std::getenv("NTUPLE_CONFIG_DIR");
     const auto config = AnalysisConfig::load(configDirectory ? configDirectory : "config", year);
-    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches, config.electronBranches, config.photonBranches, config.jetBranches, config.fatJetBranches);
+    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches, config.electronBranches, config.photonBranches, config.jetBranches, config.fatJetBranches, config.metBranches);
     pos = sampleType.find("__");
     if (pos != std::string::npos){
 	systematicType = sampleType.substr(pos+2,sampleType.length());
@@ -745,8 +745,11 @@ makeNtuple::makeNtuple(int ac, char** av)
         //Process events
         //--------------------------
         if( isMC && runSystJES ){
-            jetCorrector_->applyJEC(tree->jetBranches().view(), tree->jetPt_, tree->jetmuEF_,
-                tree->MET_pt_, tree->MET_phi_, tree->rho_, systVar);
+            const auto initialMET = tree->metBranches().view();
+            const auto shifts = jetCorrector_->applyJEC(tree->jetBranches().view(), tree->jetPt_, tree->jetmuEF_, tree->rho_, systVar);
+            const auto correctedMET = metCorrector_.propagate(initialMET, shifts);
+            tree->MET_pt_ = correctedMET.pt;
+            tree->MET_phi_ = correctedMET.phi;
         }
         selector->clearVectors();
         evtPick->processEvent(tree, selector);

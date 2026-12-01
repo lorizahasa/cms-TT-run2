@@ -77,5 +77,9 @@
     "particle_net": {"name": "FatJet_particleNet_TvsQCD", "required": true},
     "gen_jet_index": {"name": "FatJet_genJetAK8Idx", "required": true},
     "hadron_flavor": {"name": "FatJet_hadronFlavour", "required": true}
+  },
+  "met": {
+    "pt": {"name": "MET_pt", "required": true},
+    "phi": {"name": "MET_phi", "required": true}
   }
 }

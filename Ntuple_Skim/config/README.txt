@@ -14,6 +14,7 @@ BTagCorrector.json contains SF keys, efficiency groups and pT clamps.
 FatJetSelector.json contains AK8 quality/mass/kinematic/overlap/tag cuts.
 FatJetCorrector.json contains the existing AK8 smearing references and matching.
 TopTagCorrector.json contains the ParticleNet SF input, working point and clamp.
+MET pt/phi input names are in the met group of Branches.json.
 Branches.json contains the required object names, grouped by object.
 C++ retains branch types, selection algorithms and correction calculations.
 Official correction inputs in weight/ are not copied into these JSON files.
@@ -24,6 +25,7 @@ are required; the reader does not invent defaults for missing branches.
 Photon gen_part_index is required only in MC and is not bound in data.
 AK4 hadron_flavor and gen_jet_index follow the same MC-only rule.
 AK8 hadron_flavor and gen_jet_index are also MC-only.
+MET pt and phi are required Float_t scalars in both data and MC.
 Transverse momentum is in GeV and impact parameters are in cm.
 
 Run from Ntuple_Skim, as required by the existing relative calibration paths.
@@ -67,8 +69,9 @@ precision pT, before storage rounding. Overlap distances retain all-jet order.
 The public skipAk4Ak8Dr switch retains its existing behavior.
 
 JetCorrector owns the JME correction set and applies the existing AK4 JEC/JER
-algorithms. JEC still runs before object selection and updates MET and the
-legacy Jet_muEF diagnostic. AK8 still runs before AK4 with the same shared
+algorithms. JEC still runs before object selection and returns the affected
+jet momentum shifts while preserving the legacy Jet_muEF diagnostic.
+METCorrector applies their recoil. AK8 still runs before AK4 with the same shared
 TRandom3 generator, event/run/luminosity-block seed and draw order. Disabling
 AK4 smearing retains the old random-draw behavior. AK8 correction handling is
 now in FatJetCorrector; its configured references retain the same input keys.
@@ -105,6 +108,19 @@ documented in fixed_bug.txt for the later physics pass. Empty events and data
 retain unity weights. Kinematic output values are not clamped for SF evaluation.
 The original top-tag input reference is retained here:
 https://indico.cern.ch/event/1152827/contributions/4840404/attachments/2428856/4162159/ParticleNet_SFs_ULNanoV9_JMAR_25April2022_PK.pdf
+
+METBranches validates scalar type/shape on input-file transitions and exposes
+the current two-value MET state. EventTree retains storage during this staged
+extraction. METCorrector adds each eligible jet's old massless four-momentum
+and subtracts its corrected one, in the original jet order, using the same
+TLorentzVector operations and final Float_t rounding. It preserves the vector
+round trip even for an empty shift list. Jet eligibility still comes from
+JetCorrector.json, before the object-selection cuts.
+
+There is no separate METCorrector.json: this deterministic propagation adds
+no independent settings or calibration inputs. The call remains restricted
+to the existing MC JEC-variation path. Nominal/data MET, JER/AK8 handling,
+unclustered-energy treatment, ST and neutrino reconstruction are not changed.
 
 MuonCorrector owns detached TH2F/TH2D histograms, closes input calibration files,
 and returns named total/ID/isolation/trigger factors for nominal/up/down.

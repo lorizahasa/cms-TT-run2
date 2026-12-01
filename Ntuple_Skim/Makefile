@@ -13,7 +13,8 @@ OBJECTS := src/EventTree.o src/Selector.o src/EventPick.o \
            src/ElectronBranches.o src/ElectronSelector.o src/ElectronCorrector.o \
            src/PhotonBranches.o src/PhotonSelector.o src/PhotonCorrector.o \
            src/JetBranches.o src/JetSelector.o src/JetCorrector.o src/BTagCorrector.o \
-           src/FatJetBranches.o src/FatJetSelector.o src/FatJetCorrector.o src/TopTagCorrector.o
+           src/FatJetBranches.o src/FatJetSelector.o src/FatJetCorrector.o src/TopTagCorrector.o \
+           src/METBranches.o src/METCorrector.o
 LOCAL_HEADERS := $(wildcard interface/*.h)
 
 .PHONY: all clean

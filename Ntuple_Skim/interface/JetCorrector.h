@@ -13,8 +13,8 @@ public:
     JetCorrector(const JetCorrectionConfig& config, const std::string& uncertaintySource);
     JetCorrection smear(const JetView& jets, UInt_t index, const GenJetView& gen,
                        double rho, const std::string& variation, bool apply, TRandom3& random) const;
-    void applyJEC(const JetView& jets, Float_t* pt, Float_t* diagnostic,
-                  Float_t& metPt, Float_t& metPhi, double rho, const std::string& variation) const;
+    std::vector<JetMomentumShift> applyJEC(const JetView& jets, Float_t* pt, Float_t* diagnostic,
+                                         double rho, const std::string& variation) const;
 private:
     const JetCorrectionConfig config_;
     std::unique_ptr<correction::CorrectionSet> corrections_;

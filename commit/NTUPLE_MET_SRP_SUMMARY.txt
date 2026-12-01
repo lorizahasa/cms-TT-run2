@@ -1,0 +1,19 @@
+MET Ntuple input and recoil components
+
+- Extract METBranches with configurable input names and scalar schema
+  checks at file transitions. Keep the existing EventTree storage.
+- Extract METCorrector; JetCorrector reports eligible jet momentum shifts
+  and the main loop applies the same recoil propagation through METCorrector.
+- Preserve per-jet vector arithmetic/order, final Float_t rounding and the
+  empty-shift vector round trip. No independent calibration or config knobs
+  are added for this deterministic formula.
+- Keep the existing MC JEC-variation call condition. Nominal/data MET,
+  JER/AK8 treatment, cuts, ST and neutrino reconstruction are unchanged.
+- Record input safety changes and regression evidence in fixed_bug.txt.
+
+Validation compares the saved post-AK8 2016Post cases, with focused exact
+JEC/MET comparisons across four eras and scalar-input failure fixtures.
+Comparison and test artifacts remain local.
+All 11 cases match exactly, covering 977,608 processed skim entries with
+identical saved branches, schemas, counts and cutflows. The 144 focused JEC/MET
+comparisons reproduce the original values exactly across all four eras.

@@ -92,6 +92,7 @@ using ElectronBranchConfig = std::map<std::string, BranchInput>;
 using PhotonBranchConfig = std::map<std::string, BranchInput>;
 using JetBranchConfig = std::map<std::string, BranchInput>;
 using FatJetBranchConfig = std::map<std::string, BranchInput>;
+using METBranchConfig = std::map<std::string, BranchInput>;
 
 // Parse configuration once; physics calculations never look up JSON keys.
 struct AnalysisConfig {
@@ -112,6 +113,7 @@ struct AnalysisConfig {
     FatJetCorrectionConfig fatJetCorrections;
     TopTagCorrectionConfig topTagCorrections;
     FatJetBranchConfig fatJetBranches;
+    METBranchConfig metBranches;
     static AnalysisConfig load(const std::string& directory, const std::string& era);
 };
 

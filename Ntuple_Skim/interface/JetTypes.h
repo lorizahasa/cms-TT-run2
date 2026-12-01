@@ -12,6 +12,9 @@ struct GenJetView {
 struct JetCorrection {
     double pt, resolution, smear;
 };
+struct JetMomentumShift {
+    Float_t beforePt, afterPt, eta, phi;
+};
 struct SelectedDirections {
     UInt_t count;
     const Float_t *eta, *phi;
