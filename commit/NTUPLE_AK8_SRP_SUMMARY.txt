@@ -1,0 +1,22 @@
+AK8 jet and top-tag Ntuple components
+
+- Extract FatJetBranches, FatJetSelector, FatJetCorrector and TopTagCorrector
+  with typed JSON settings for cuts, matching, calibration inputs and SF clamp.
+- Check AK8 input schemas/counts before payload reads; keep generator/flavour
+  fields MC-only. Preserve inclusive selection boundaries and input order.
+- Preserve the existing JER references/formulas, shared random sequence,
+  AK8-before-AK4 order and corrected double precision pT selection.
+- Preserve the selected-jet top-tag products, working point, SF clamp and
+  ROOT output schema. Mass and soft-drop treatment is unchanged.
+- Remove the temporary JER-reference wiring through Selector. Share small
+  data types in JetTypes.h without introducing a runtime framework.
+- Log safety changes and preserved physics questions in fixed_bug.txt,
+  including the existing exact-1200-GeV top-tag boundary exception.
+
+Focused checks compare original selection, smearing/random state and top-tag
+products across all four eras; the saved 2016Post cases test both channels,
+signal/background/data and JEC/JER variations. Artifacts remain local.
+All 11 cases match exactly, covering 977,608 processed skim entries with
+identical saved branches, schemas, counts and cutflows. Focused checks cover
+57,602 selection cases, 1,800 smearing/random-state comparisons and 300 exact
+top-tag products; 36 synthetic boundary cases retain the original exception.

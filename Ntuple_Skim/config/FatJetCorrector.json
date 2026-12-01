@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "matching_delta_r": 0.2,
+  "matching_n_sigma": 3.0,
+  "eras": {
+    "2016Pre": {
+      "file": "weight/JME/2016preVFP_UL/jet_jerc.json",
+      "jer_scale_factor": "Summer20UL16APV_JRV3_MC_ScaleFactor_AK4PFchs",
+      "jer_resolution": "Summer20UL16APV_JRV3_MC_PtResolution_AK4PFchs"
+    },
+    "2016Post": {
+      "file": "weight/JME/2016postVFP_UL/jet_jerc.json",
+      "jer_scale_factor": "Summer20UL16_JRV3_MC_ScaleFactor_AK4PFchs",
+      "jer_resolution": "Summer20UL16_JRV3_MC_PtResolution_AK4PFchs"
+    },
+    "2017": {
+      "file": "weight/JME/2017_UL/jet_jerc.json",
+      "jer_scale_factor": "Summer19UL17_JRV2_MC_ScaleFactor_AK4PFchs",
+      "jer_resolution": "Summer19UL17_JRV2_MC_PtResolution_AK4PFchs"
+    },
+    "2018": {
+      "file": "weight/JME/2018_UL/jet_jerc.json",
+      "jer_scale_factor": "Summer19UL18_JRV2_MC_ScaleFactor_AK4PFchs",
+      "jer_resolution": "Summer19UL18_JRV2_MC_PtResolution_AK4PFchs"
+    }
+  }
+}

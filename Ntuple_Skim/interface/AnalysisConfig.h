@@ -70,6 +70,19 @@ struct BTagCorrectionConfig {
     std::array<std::string, 3> topHistograms, otherHistograms; // light, c, b
 };
 
+struct FatJetSelectionConfig {
+    double minPt, maxAbsEta, minSoftDropMass, maxSoftDropMass, topTagCut, minLeptonDR, minPhotonDR;
+    int minJetId;
+};
+struct FatJetCorrectionConfig {
+    std::string file, jerScaleFactor, jerResolution;
+    double matchingDR, matchingNSigma;
+};
+struct TopTagCorrectionConfig {
+    std::string file, correction, workingPoint;
+    double maxPt, highPtReplacement;
+};
+
 struct BranchInput {
     std::string name;
     bool required;
@@ -78,6 +91,7 @@ using MuonBranchConfig = std::map<std::string, BranchInput>;
 using ElectronBranchConfig = std::map<std::string, BranchInput>;
 using PhotonBranchConfig = std::map<std::string, BranchInput>;
 using JetBranchConfig = std::map<std::string, BranchInput>;
+using FatJetBranchConfig = std::map<std::string, BranchInput>;
 
 // Parse configuration once; physics calculations never look up JSON keys.
 struct AnalysisConfig {
@@ -94,6 +108,10 @@ struct AnalysisConfig {
     JetBranchConfig jetBranches;
     JetCorrectionConfig jetCorrections;
     BTagCorrectionConfig btagCorrections;
+    FatJetSelectionConfig fatJetSelection;
+    FatJetCorrectionConfig fatJetCorrections;
+    TopTagCorrectionConfig topTagCorrections;
+    FatJetBranchConfig fatJetBranches;
     static AnalysisConfig load(const std::string& directory, const std::string& era);
 };
 

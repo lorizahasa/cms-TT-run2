@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "min_pt_GeV": 350.0,
+  "max_abs_eta": 2.4,
+  "min_soft_drop_mass_GeV": 105.0,
+  "max_soft_drop_mass_GeV": 210.0,
+  "min_jet_id": 1,
+  "min_lepton_delta_r": 0.8,
+  "min_photon_delta_r": 0.8,
+  "top_tag_cuts": {
+    "2016Pre": 0.74,
+    "2016Post": 0.73,
+    "2017": 0.8,
+    "2018": 0.8
+  }
+}

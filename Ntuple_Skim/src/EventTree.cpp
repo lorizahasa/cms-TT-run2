@@ -4,10 +4,12 @@
 #include "../interface/ElectronBranches.h"
 #include "../interface/PhotonBranches.h"
 #include "../interface/JetBranches.h"
+#include "../interface/FatJetBranches.h"
 
 EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames,
                      const MuonBranchConfig& muonConfig, const ElectronBranchConfig& electronConfig,
-                     const PhotonBranchConfig& photonConfig, const JetBranchConfig& jetConfig){
+                     const PhotonBranchConfig& photonConfig, const JetBranchConfig& jetConfig,
+                     const FatJetBranchConfig& fatJetConfig){
     auto input = std::make_unique<TChain>("Events");
     chain = input.get();
 
@@ -97,55 +99,8 @@ EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, ch
     jetBranches_ = std::make_unique<JetBranches>(*this, jetConfig, !isData_);
     jetBranches_->bind(*chain);
 
-    chain->SetBranchStatus("nFatJet",1);
-    chain->SetBranchAddress("nFatJet", &nFatJet_);
-
-    chain->SetBranchStatus("FatJet_pt",1);
-    chain->SetBranchAddress("FatJet_pt", &fatJetPt_);
-
-    //chain->SetBranchStatus("FatJet_pt_0",1);
-    //chain->SetBranchAddress("FatJet_pt_0", &fatJetPt0_);
-
-    chain->SetBranchStatus("FatJet_eta",1);
-    chain->SetBranchAddress("FatJet_eta", &fatJetEta_);
-    
-    //chain->SetBranchStatus("FatJet_eta_0",1);
-    //chain->SetBranchAddress("FatJet_eta_0", &fatJetEta0_);
-
-    chain->SetBranchStatus("FatJet_phi",1);
-    chain->SetBranchAddress("FatJet_phi", &fatJetPhi_);
-
-    chain->SetBranchStatus("FatJet_area",1);
-    chain->SetBranchAddress("FatJet_area", &fatJetArea_);
-
-    chain->SetBranchStatus("FatJet_mass",1);
-    chain->SetBranchAddress("FatJet_mass", &fatJetMass_);
-
-    chain->SetBranchStatus("FatJet_msoftdrop",1);
-    chain->SetBranchAddress("FatJet_msoftdrop", &fatJetMassSoftDrop_);
-
-    //chain->SetBranchStatus("FatJet_msoftdrop_0",1);
-    //chain->SetBranchAddress("FatJet_msoftdrop_0", &fatJetMassSoftDrop0_);
-
-    chain->SetBranchStatus("FatJet_jetId",1);
-    chain->SetBranchAddress("FatJet_jetId", &fatJetID_);
-
-    chain->SetBranchStatus("FatJet_deepTagMD_TvsQCD",1);
-    chain->SetBranchAddress("FatJet_deepTagMD_TvsQCD", &fatJetDeepTagMDT_);
-
-    chain->SetBranchStatus("FatJet_deepTag_TvsQCD",1);
-    chain->SetBranchAddress("FatJet_deepTag_TvsQCD", &fatJetDeepTagT_);
-
-    chain->SetBranchStatus("FatJet_particleNet_TvsQCD",1);
-    chain->SetBranchAddress("FatJet_particleNet_TvsQCD", &fatJetPNET_);
-
-
-    if (!isData_){
-        chain->SetBranchStatus("FatJet_genJetAK8Idx",1);
-        chain->SetBranchAddress("FatJet_genJetAK8Idx", &fatJetGenJetAK8Idx_);
-        chain->SetBranchStatus("FatJet_hadronFlavour",1);
-        chain->SetBranchAddress("FatJet_hadronFlavour", &fatJetHadFlvr_);
-    }
+    fatJetBranches_ = std::make_unique<FatJetBranches>(*this, fatJetConfig, !isData_);
+    fatJetBranches_->bind(*chain);
 
     photonBranches_ = std::make_unique<PhotonBranches>(*this, photonConfig, !isData_);
     photonBranches_->bind(*chain);
@@ -248,6 +203,7 @@ Int_t EventTree::GetEntry(Long64_t entry){
     electronBranches_->prepareEntry(*chain, entry);
     photonBranches_->prepareEntry(*chain, entry);
     jetBranches_->prepareEntry(*chain, entry);
+    fatJetBranches_->prepareEntry(*chain, entry);
     chain->GetEntry(entry);
     return chain->GetEntries();
 }
@@ -266,4 +222,8 @@ const PhotonBranches& EventTree::photonBranches() const {
 
 const JetBranches& EventTree::jetBranches() const {
     return *jetBranches_;
+}
+
+const FatJetBranches& EventTree::fatJetBranches() const {
+    return *fatJetBranches_;
 }

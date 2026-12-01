@@ -17,12 +17,11 @@
 #include "PhotonSelector.h"
 #include "JetSelector.h"
 #include "JetCorrector.h"
+#include "FatJetSelector.h"
+#include "FatJetCorrector.h"
 #include <memory>
 #include <bitset>
 #include <random>
-
-#include "correction.h"
-typedef correction::Correction::Ref cRef;
 
 class Selector {
 public:
@@ -86,13 +85,13 @@ public:
     /// Clear all object vectors (to be called at the start of each event).
     void clearVectors();
 
-    /// Initialize the jet energy resolution (JER) corrections.
-    void initJER(cRef jerRefSF, cRef jerRefSF8, cRef jerRefReso, cRef jerRefReso8);
     void configureMuonSelection(const MuonSelectionConfig& config);
     void configureElectronSelection(const ElectronSelectionConfig& config);
     void configurePhotonSelection(const PhotonSelectionConfig& config);
     void configureJetSelection(const JetSelectionConfig& config);
     void configureJetCorrections(const JetCorrector& corrector) { jetCorrector_ = &corrector; }
+    void configureFatJetSelection(const FatJetSelectionConfig& config);
+    void configureFatJetCorrections(const FatJetCorrector& corrector) { fatJetCorrector_ = &corrector; }
 
 private:
     std::unique_ptr<MuonSelector> muonSelector_;
@@ -101,6 +100,8 @@ private:
     std::unique_ptr<JetSelector> jetSelector_;
     int maxJetMultiplicityExclusive_{200};
     const JetCorrector* jetCorrector_{nullptr}; // Owned by makeNtuple.
+    std::unique_ptr<FatJetSelector> fatJetSelector_;
+    const FatJetCorrector* fatJetCorrector_{nullptr}; // Owned by makeNtuple.
     // Pointer to the event tree (set in processObjects)
     EventTree* tree;
 
@@ -117,11 +118,6 @@ private:
     int getEgammaRegion(double absEta);
 
 
-    // JER correction references
-    cRef jerRefSf_;
-    cRef jerRefSf8_;
-    cRef jerRefReso_;
-    cRef jerRefReso8_;
 };
 
 #endif // SELECTOR_H

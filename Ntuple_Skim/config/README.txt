@@ -11,6 +11,9 @@ and the veto eta boundary/bin convention.
 JetSelector.json contains AK4 quality/kinematic/overlap cuts and era b-tag cuts.
 JetCorrector.json contains JME correction references and matching thresholds.
 BTagCorrector.json contains SF keys, efficiency groups and pT clamps.
+FatJetSelector.json contains AK8 quality/mass/kinematic/overlap/tag cuts.
+FatJetCorrector.json contains the existing AK8 smearing references and matching.
+TopTagCorrector.json contains the ParticleNet SF input, working point and clamp.
 Branches.json contains the required object names, grouped by object.
 C++ retains branch types, selection algorithms and correction calculations.
 Official correction inputs in weight/ are not copied into these JSON files.
@@ -20,6 +23,7 @@ unsupported eras, wrong types and missing values are errors. Configured fields
 are required; the reader does not invent defaults for missing branches.
 Photon gen_part_index is required only in MC and is not bound in data.
 AK4 hadron_flavor and gen_jet_index follow the same MC-only rule.
+AK8 hadron_flavor and gen_jet_index are also MC-only.
 Transverse momentum is in GeV and impact parameters are in cm.
 
 Run from Ntuple_Skim, as required by the existing relative calibration paths.
@@ -32,8 +36,8 @@ It reads nMuon before the payload to protect the existing fixed-size storage.
 Its read-only MuonView is passed to MuonSelector. EventTree still owns the old
 arrays as a transitional adapter. ElectronBranches follows the same pattern,
 checks the input-file schema and reads nElectron before any payload. It also
-rejects unexpected extra array dimensions. AK8 and generator-particle readers
-still use their legacy implementation.
+rejects unexpected extra array dimensions. Generator-particle readers still
+use their legacy implementation.
 
 PhotonBranches uses the same count-before-payload and schema checks. The photon
 view exposes a null genPartIndex for data. EventTree retains the existing arrays;
@@ -66,8 +70,8 @@ JetCorrector owns the JME correction set and applies the existing AK4 JEC/JER
 algorithms. JEC still runs before object selection and updates MET and the
 legacy Jet_muEF diagnostic. AK8 still runs before AK4 with the same shared
 TRandom3 generator, event/run/luminosity-block seed and draw order. Disabling
-AK4 smearing retains the old random-draw behavior. Getter methods temporarily
-provide the same correction references to the legacy AK8 path.
+AK4 smearing retains the old random-draw behavior. AK8 correction handling is
+now in FatJetCorrector; its configured references retain the same input keys.
 
 BTagCorrector owns the detached efficiency maps and correction set. TTbar and
 TTGamma samples retain the Top maps; all others, including signal, retain Other.
@@ -80,6 +84,27 @@ for the later physics review documented in fixed_bug.txt.
 JME/BTV input provenance retained from the original code:
 https://gitlab.cern.ch/cms-nanoAOD/jsonpog-integration/-/tree/master/POG/JME
 https://twiki.cern.ch/twiki/bin/view/CMS/BtagRecommendation
+
+FatJetBranches checks AK8 schema/count shape at file transitions and guards
+capacity 200 before payload reads. FatJetSelector retains pT >= 350 GeV,
+abs(eta) <= 2.4, the inclusive 105--210 GeV soft-drop mass window, jet ID >= 1,
+year-dependent inclusive ParticleNet score cuts and delta R >= 0.8 from selected
+leptons/photons. It uses corrected double precision pT before ROOT-array rounding.
+Exactly 200 input AK8 jets remain selectable, unlike the separate AK4 guard.
+
+FatJetCorrector retains scale-factor-before-resolution evaluation, the existing
+AK4-based references, matching delta R < 0.2 and three-sigma pT compatibility.
+It uses the same generator passed by Selector; AK8 still consumes draws before
+AK4. Only pT is changed, as before; mass and soft-drop mass remain untouched.
+JetTypes.h contains shared plain views/results, without owning event data.
+
+TopTagCorrector multiplies down/nominal/up SFs over all selected AK8 jets in
+their existing order, using signed eta and working point 0p5. Values above
+1200 GeV are replaced by 1199 GeV; the exact-1200 boundary exception remains
+documented in fixed_bug.txt for the later physics pass. Empty events and data
+retain unity weights. Kinematic output values are not clamped for SF evaluation.
+The original top-tag input reference is retained here:
+https://indico.cern.ch/event/1152827/contributions/4840404/attachments/2428856/4162159/ParticleNet_SFs_ULNanoV9_JMAR_25April2022_PK.pdf
 
 MuonCorrector owns detached TH2F/TH2D histograms, closes input calibration files,
 and returns named total/ID/isolation/trigger factors for nominal/up/down.

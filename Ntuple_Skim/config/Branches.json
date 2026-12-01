@@ -62,5 +62,20 @@
     "pu_id": {"name": "Jet_puId", "required": true},
     "hadron_flavor": {"name": "Jet_hadronFlavour", "required": true},
     "gen_jet_index": {"name": "Jet_genJetIdx", "required": true}
+  },
+  "fatjet": {
+    "count": {"name": "nFatJet", "required": true},
+    "pt": {"name": "FatJet_pt", "required": true},
+    "eta": {"name": "FatJet_eta", "required": true},
+    "phi": {"name": "FatJet_phi", "required": true},
+    "area": {"name": "FatJet_area", "required": true},
+    "mass": {"name": "FatJet_mass", "required": true},
+    "soft_drop_mass": {"name": "FatJet_msoftdrop", "required": true},
+    "id": {"name": "FatJet_jetId", "required": true},
+    "deep_tag_md": {"name": "FatJet_deepTagMD_TvsQCD", "required": true},
+    "deep_tag": {"name": "FatJet_deepTag_TvsQCD", "required": true},
+    "particle_net": {"name": "FatJet_particleNet_TvsQCD", "required": true},
+    "gen_jet_index": {"name": "FatJet_genJetAK8Idx", "required": true},
+    "hadron_flavor": {"name": "FatJet_hadronFlavour", "required": true}
   }
 }

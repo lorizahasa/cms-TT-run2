@@ -24,6 +24,8 @@
 
 #include "JetCorrector.h"
 #include "BTagCorrector.h"
+#include "FatJetCorrector.h"
+#include "TopTagCorrector.h"
 
 #include <iomanip>
 #include <cmath>
@@ -74,7 +76,8 @@ class makeNtuple {
     bool applypdfweight;
     bool applyqsquare;
 
-    correction::Correction::Ref tTagRef; 
+    std::unique_ptr<FatJetCorrector> fatJetCorrector_;
+    std::unique_ptr<TopTagCorrector> topTagCorrector_;
     std::unique_ptr<MuonCorrector> muCorrector_;
     std::unique_ptr<ElectronCorrector> eleCorrector_;
     LumiMask* lumiMask;

@@ -37,13 +37,6 @@ Selector::~Selector() {
     // No dynamic memory owned by this class to delete.
 }
 
-void Selector::initJER(cRef jerRefSF, cRef jerRefSF8, cRef jerRefReso, cRef jerRefReso8) {
-    jerRefSf_    = jerRefSF;
-    jerRefSf8_   = jerRefSF8;
-    jerRefReso_  = jerRefReso;
-    jerRefReso8_ = jerRefReso8;
-}
-
 void Selector::processObjects(EventTree* inpTree) {
     if (!inpTree) {
         std::cerr << "Error in Selector::processObjects: Null event tree pointer!" << std::endl;
@@ -183,86 +176,29 @@ void Selector::filterJets() {
     dRJetPho = std::move(selected.drPhotons); dRJetAK8 = std::move(selected.drAK8);
 }
 
-void Selector::filterFatJets() {
-    if (tree->event_ == printEvent) {
-        std::cout << std::endl;
-        std::cout << "Found Event, Starting Fat Jets" << std::endl;
-        std::cout << " nFatJet = " << tree->nFatJet_ << std::endl;
-    }
-    for (int jetInd = 0; jetInd < tree->nFatJet_; ++jetInd) {
-        double pt  = tree->fatJetPt_[jetInd];
-        double eta = tree->fatJetEta_[jetInd];
-        double phi = tree->fatJetPhi_[jetInd];
-        int id     = tree->fatJetID_[jetInd];
-        float mSD  = tree->fatJetMassSoftDrop_[jetInd];
-        // For example, using ParticleNet score for top tagging.
-        float tVsQCD = tree->fatJetPNET_[jetInd];
-        bool isId = (id >= 1);
-        double resolution = 0.0;
-        if (!tree->isData_) {
-            double jetSF = 1.0;
-            jetSF = jerRefSf_->evaluate({tree->fatJetEta_[jetInd], systVariation});
-            resolution = jerRefReso_->evaluate({tree->fatJetEta_[jetInd], tree->fatJetPt_[jetInd], tree->rho_});
-            double jetSmearFactor = 1.0;
-            int genIdx = tree->fatJetGenJetAK8Idx_[jetInd];
-            bool isMatch = false;
-            if ((genIdx > -1) && (genIdx < tree->nGenJetAK8_)) {
-                double delR = dR(eta, phi, tree->GenJetAK8_eta_[genIdx], tree->GenJetAK8_phi_[genIdx]);
-                if (delR < 0.2 && std::abs(pt - tree->GenJetAK8_pt_[genIdx]) < 3 * resolution * pt) {
-                    isMatch = true;
-                }
-            }
-            if (isMatch) { // scaling method
-                jetSmearFactor = std::max(0.0, 1.0 + (jetSF - 1.0) * (pt - tree->GenJetAK8_pt_[genIdx]) / pt);
-            } else { // stochastic smearing
-                jetSmearFactor = std::max(0.0, 1.0 + generator.Gaus(0, resolution) *
-                                              std::sqrt(std::max(jetSF * jetSF - 1.0, 0.0)));
-            }
-            if (tree->event_ == printEvent) {
-                std::cout << "  DoJetSmear: " << smearJetPt << std::endl;
-                std::cout << "  GenIdx: " << genIdx << std::endl;
-                std::cout << "  jetSF: "  << jetSF << std::endl;
-                std::cout << "  JetSmear: " << jetSmearFactor << std::endl;
-            }
-            if (smearJetPt) {
-                pt = pt * jetSmearFactor;
-                tree->fatJetPt_[jetInd] = pt;
-            }
-        }
-        bool passDrLepJet = true;
-        for (const auto& eleInd : electrons) {
-            if (dR(eta, phi, tree->eleEta_[eleInd], tree->elePhi_[eleInd]) < 0.8)
-                passDrLepJet = false;
-        }
-        for (const auto& muInd : muons) {
-            if (dR(eta, phi, tree->muEta_[muInd], tree->muPhi_[muInd]) < 0.8)
-                passDrLepJet = false;
-        }
-        bool passDrPhoJet = true;
-        for (const auto& phoInd : photons) {
-            if (dR(eta, phi, tree->phoEta_[phoInd], tree->phoPhi_[phoInd]) < 0.8)
-                passDrPhoJet = false;
-        }
-        bool jetPresel = (pt >= 350.0 &&
-                          std::abs(eta) <= 2.4 &&
-                          mSD >= 105.0 && mSD <= 210.0 &&
-                          tVsQCD >= topTagWp &&
-                          passDrLepJet &&
-                          passDrPhoJet &&
-                          isId);
-        if (jetPresel)
-            fatJets.push_back(jetInd);
-        if (tree->event_ == printEvent) {
-            std::cout << "   -----" << std::endl;
-            std::cout << "   presel = " << jetPresel << std::endl;
-            std::cout << "     pt >= 350: " << (pt >= 350.0) << ", pt = " << pt << std::endl;
-            std::cout << "     |eta| <= 2.4: " << (std::abs(eta) <= 2.4) << ", eta = " << eta << std::endl;
-            std::cout << "     fatJetID: " << isId << std::endl;
-            std::cout << "     mass SD in [105,210]: " << ((mSD >= 105.0 && mSD <= 210.0)) << ", mSD = " << mSD << std::endl;
-            std::cout << "     TvsQCD >= topTagWp: " << (tVsQCD >= topTagWp) << ", TvsQCD = " << tVsQCD << std::endl;
-            std::cout << "      dRLep = " << passDrLepJet << std::endl;
-            std::cout << "      dRPho = " << passDrPhoJet << std::endl;
-        }
-    }
+void Selector::configureFatJetSelection(const FatJetSelectionConfig& config) {
+    fatJetSelector_ = std::make_unique<FatJetSelector>(config);
+    topTagWp = config.topTagCut;
 }
 
+void Selector::filterFatJets() {
+    if (!fatJetSelector_) throw std::logic_error("FatJetSelector has not been configured");
+    std::vector<JetCorrection> corrected;
+    corrected.reserve(tree->nFatJet_);
+    for (UInt_t i = 0; i < tree->nFatJet_; ++i) {
+        JetCorrection value{tree->fatJetPt_[i], 0., 1.};
+        if (!tree->isData_) {
+            if (!fatJetCorrector_) throw std::logic_error("FatJetCorrector has not been configured");
+            const GenJetView gen{tree->nGenJetAK8_, tree->GenJetAK8_pt_, tree->GenJetAK8_eta_, tree->GenJetAK8_phi_};
+            value = fatJetCorrector_->smear(tree->fatJetBranches().view(), i, gen,
+                tree->rho_, systVariation, smearJetPt, generator);
+            if (smearJetPt) tree->fatJetPt_[i] = value.pt;
+        }
+        corrected.push_back(value);
+    }
+    const FatJetOverlapViews overlaps{
+        {tree->nEle_, tree->eleEta_, tree->elePhi_, electrons},
+        {tree->nMuon_, tree->muEta_, tree->muPhi_, muons},
+        {tree->nPho_, tree->phoEta_, tree->phoPhi_, photons}};
+    fatJets = fatJetSelector_->select(tree->fatJetBranches().view(), corrected, overlaps, topTagWp);
+}

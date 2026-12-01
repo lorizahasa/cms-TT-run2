@@ -232,8 +232,44 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
         };
         tag.topHistograms = histograms("Top"); tag.otherHistograms = histograms("Other");
 
+        const auto fs = read(base / "FatJetSelector.json");
+        keys(fs, {"schema_version", "min_pt_GeV", "max_abs_eta", "min_soft_drop_mass_GeV", "max_soft_drop_mass_GeV",
+                  "min_jet_id", "min_lepton_delta_r", "min_photon_delta_r", "top_tag_cuts"}, "FatJetSelector");
+        keys(fs.at("top_tag_cuts"), eras, "FatJetSelector top tag cuts");
+        result.fatJetSelection = {fs.at("min_pt_GeV").get<double>(), fs.at("max_abs_eta").get<double>(),
+            fs.at("min_soft_drop_mass_GeV").get<double>(), fs.at("max_soft_drop_mass_GeV").get<double>(),
+            fs.at("top_tag_cuts").at(era).get<double>(), fs.at("min_lepton_delta_r").get<double>(),
+            fs.at("min_photon_delta_r").get<double>(), integer(fs.at("min_jet_id"))};
+        const auto& fat = result.fatJetSelection;
+        for (double value : {fat.minPt, fat.maxAbsEta, fat.minSoftDropMass, fat.maxSoftDropMass, fat.minLeptonDR, fat.minPhotonDR})
+            positive(value, "AK8 selection threshold");
+        if (fat.minSoftDropMass > fat.maxSoftDropMass || !std::isfinite(fat.topTagCut) || fat.topTagCut < 0 || fat.topTagCut > 1 || fat.minJetId < 0)
+            throw std::runtime_error("Invalid AK8 mass window, ID or tag cut");
+
+        const auto fc = read(base / "FatJetCorrector.json");
+        keys(fc, {"schema_version", "matching_delta_r", "matching_n_sigma", "eras"}, "FatJetCorrector");
+        keys(fc.at("eras"), eras, "FatJetCorrector eras");
+        const auto& f = fc.at("eras").at(era);
+        keys(f, {"file", "jer_scale_factor", "jer_resolution"}, "FatJetCorrector " + era);
+        result.fatJetCorrections = {text(f.at("file")), text(f.at("jer_scale_factor")), text(f.at("jer_resolution")),
+            fc.at("matching_delta_r").get<double>(), fc.at("matching_n_sigma").get<double>()};
+        positive(result.fatJetCorrections.matchingDR, "AK8 matching DR");
+        positive(result.fatJetCorrections.matchingNSigma, "AK8 matching sigma");
+
+        const auto tc = read(base / "TopTagCorrector.json");
+        keys(tc, {"schema_version", "working_point", "max_pt_GeV", "high_pt_replacement_GeV", "eras"}, "TopTagCorrector");
+        keys(tc.at("eras"), eras, "TopTagCorrector eras");
+        const auto& t = tc.at("eras").at(era);
+        keys(t, {"file", "correction"}, "TopTagCorrector " + era);
+        result.topTagCorrections = {text(t.at("file")), text(t.at("correction")), text(tc.at("working_point")),
+            tc.at("max_pt_GeV").get<double>(), tc.at("high_pt_replacement_GeV").get<double>()};
+        positive(result.topTagCorrections.maxPt, "top-tag max pT");
+        positive(result.topTagCorrections.highPtReplacement, "top-tag replacement pT");
+        if (result.topTagCorrections.highPtReplacement > result.topTagCorrections.maxPt)
+            throw std::runtime_error("Top-tag replacement pT exceeds clamp threshold");
+
         const auto branches = read(base / "Branches.json");
-        keys(branches, {"schema_version", "muon", "electron", "photon", "jet"}, "Branches");
+        keys(branches, {"schema_version", "muon", "electron", "photon", "jet", "fatjet"}, "Branches");
         const std::set<std::string> fields{"count", "charge", "pt", "eta", "phi", "mass",
             "medium_id", "tight_id", "high_pt_id", "high_purity", "tk_iso_id",
             "pf_rel_iso", "tk_rel_iso", "is_pf", "is_global", "is_tracker", "dxy", "dz"};
@@ -279,6 +315,17 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
             if (value.name.empty() || !value.required || !names.insert(value.name).second)
                 throw std::runtime_error("Jet branches must be required, nonempty and unique: " + field);
             result.jetBranches.emplace(field, std::move(value));
+        }
+        const std::set<std::string> fatJetFields{"count", "pt", "eta", "phi", "area", "mass", "soft_drop_mass",
+            "id", "deep_tag_md", "deep_tag", "particle_net", "gen_jet_index", "hadron_flavor"};
+        keys(branches.at("fatjet"), fatJetFields, "fatjet branches");
+        for (const auto& field : fatJetFields) {
+            const auto& value = branches.at("fatjet").at(field);
+            keys(value, {"name", "required"}, "fatjet branch " + field);
+            BranchInput input{text(value.at("name")), value.at("required").get<bool>()};
+            if (!input.required || !names.insert(input.name).second)
+                throw std::runtime_error("FatJet branches must be required and unique: " + field);
+            result.fatJetBranches.emplace(field, std::move(input));
         }
         return result;
     } catch (const std::exception& error) {

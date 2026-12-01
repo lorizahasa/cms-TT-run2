@@ -3,16 +3,12 @@
 
 #include "AnalysisConfig.h"
 #include "JetBranches.h"
+#include "JetTypes.h"
 #include <vector>
 
 struct JetKinematics {
     double pt, resolution, smear;
     bool passesId; // Evaluated before smearing, as in the original selection.
-};
-struct SelectedDirections {
-    UInt_t count;
-    const Float_t *eta, *phi;
-    const std::vector<int>& indices;
 };
 struct JetOverlapViews {
     SelectedDirections electrons, muons, photons, topJets;

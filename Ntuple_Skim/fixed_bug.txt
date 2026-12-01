@@ -252,3 +252,55 @@ separated from the physical muon-energy fraction in the later physics/output pas
 OPEN-J04: 2016Pre/2016Post share the same efficiency file; signal samples use
 the Other maps. AK8 still uses the original AK4-based correction references.
 These are preserved inputs/behaviors, not validated physics choices or new fixes.
+
+NT012 -- AK8 input schema and payload capacity
+Previous behavior: missing or incompatible fat-jet branches could continue
+after ROOT errors; nFatJet was not checked before fixed-size payload reads.
+Fix: FatJetBranches validates required names/types/count shapes on each file
+transition and guards capacity 200 before payload reads. MC-only flavour and
+generator indices are required in MC and absent from the data view.
+Measured effect: valid/repeated/zero/200-AK8 entries pass; missing/type/count-
+shape/extra-dimension/201-AK8/bad-second-file and missing-MC-field cases fail.
+Unlike the separate AK4 selection guard, 200 valid AK8 jets remain selectable.
+
+NT013 -- AK8 and top-tag correction setup validation
+Fix: FatJetCorrector and TopTagCorrector own their correction sets, report
+component/file context for setup failures, check selected indices and reject
+nonfinite results. Selector delegates to immutable component settings; the
+temporary correction-reference handoff through Selector has been removed.
+Measured effect: 1,800 exact AK8 smearing/random-state comparisons across four
+eras, 300 exact top-tag event products, 36 matching original boundary exceptions
+and fourteen invalid-input/setup checks. No calibration recipe was replaced.
+
+AK8/top-tag selection and configuration extraction
+--------------------------------------------------
+FatJetSelector retains the inclusive kinematic/mass/tag cuts, ID and lepton/
+photon overlaps. The 57,602 focused selection cases reproduce the original
+algorithm, including corrected-double pT boundaries and input order. The AK8
+correction loop remains before AK4 and uses the existing shared TRandom3 state.
+TopTagCorrector multiplies the same down/nominal/up corrections over selected
+AK8 jets in the same order, with unity for empty events/data. Output kinematics
+retain the original unclamped values; only the SF evaluation uses the clamp.
+JSON contains cuts, correction references, matching and SF-clamp settings.
+JetTypes.h holds small shared data views/results; no new runtime framework.
+Local records: local_runs/fatjet_srp_2016Post_20261201/.
+Final regression: all 11 saved post-AK4 (3c65a70) 2016Post cases match exactly,
+covering 977,608 processed skim entries across both channels, both tested signal
+spins, ttbar/ttgamma/ZZ, data and JEC/JER variations. Input identities, selected
+counts, schemas, cutflows and all saved branches match (179 MC; 128 data).
+Twelve malformed AK8/top-tag configurations fail before input-file access.
+Source/configuration/executable hashes match the frozen snapshot. See
+refactor/comparisons.json and final_verification.json. These regressions preserve
+the original behavior; they do not resolve the deferred physics findings below.
+
+Preserved AK8 physics findings -- NOT fixed in this extraction
+-------------------------------------------------------------
+OPEN-A01: the existing top-tag clamp applies only for pT > 1200 GeV. Exactly
+1200 GeV bypasses the clamp and raises an out-of-bounds calibration exception.
+Both original and extracted code reproduce this in all four eras (36 synthetic
+event cases across eta/multiplicity). These are test inputs, not failed physics
+production events. Keep the prescription unchanged until the later physics pass.
+OPEN-A02: AK8 still uses the original AK4PFchs JER references, delta R < 0.2
+matching and pT-only smearing. Mass/soft-drop corrections are not introduced.
+The same top-tag SF is multiplied for every selected AK8 jet without an added
+truth-match requirement. Calibration applicability remains a later physics check.

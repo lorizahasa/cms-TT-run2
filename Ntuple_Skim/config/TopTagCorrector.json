@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "working_point": "0p5",
+  "max_pt_GeV": 1200.0,
+  "high_pt_replacement_GeV": 1199.0,
+  "eras": {
+    "2016Pre": {
+      "file": "weight/JME/2016preVFP_UL/jmar.json",
+      "correction": "ParticleNet_Top_Nominal"
+    },
+    "2016Post": {
+      "file": "weight/JME/2016postVFP_UL/jmar.json",
+      "correction": "ParticleNet_Top_Nominal"
+    },
+    "2017": {
+      "file": "weight/JME/2017_UL/jmar.json",
+      "correction": "ParticleNet_Top_Nominal"
+    },
+    "2018": {
+      "file": "weight/JME/2018_UL/jmar.json",
+      "correction": "ParticleNet_Top_Nominal"
+    }
+  }
+}

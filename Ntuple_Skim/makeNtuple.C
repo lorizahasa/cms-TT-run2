@@ -145,7 +145,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     cout << "HERE: "<<year<< endl;          
     const char* configDirectory = std::getenv("NTUPLE_CONFIG_DIR");
     const auto config = AnalysisConfig::load(configDirectory ? configDirectory : "config", year);
-    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches, config.electronBranches, config.photonBranches, config.jetBranches);
+    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches, config.electronBranches, config.photonBranches, config.jetBranches, config.fatJetBranches);
     pos = sampleType.find("__");
     if (pos != std::string::npos){
 	systematicType = sampleType.substr(pos+2,sampleType.length());
@@ -228,17 +228,8 @@ makeNtuple::makeNtuple(int ac, char** av)
     //https://gitlab.cern.ch/cms-nanoAOD/jsonpog-integration/-/blob/master/examples/jercExample.py
     // Both JES and JER are read from the same JSON file
     // JES = Jet Energy Scale, JER = Jet Energy Resolution
-    std::map<std::string, string> jmeJ;
-    jmeJ["2016Pre"]     = "weight/JME/2016preVFP_UL";
-    jmeJ["2016Post"]    = "weight/JME/2016postVFP_UL";
-    jmeJ["2017"]        = "weight/JME/2017_UL";
-    jmeJ["2018"]        = "weight/JME/2018_UL";
     jetCorrector_ = std::make_unique<JetCorrector>(config.jetCorrections, jmeU);
-    // Retain the existing AK4-based references used by the legacy AK8 path.
-    const auto jerRefSF = jetCorrector_->resolutionScaleFactor();
-    const auto jerRefSF8 = jetCorrector_->resolutionScaleFactor();
-    const auto jerRefReso = jetCorrector_->resolution();
-    const auto jerRefReso8 = jetCorrector_->resolution();
+    fatJetCorrector_ = std::make_unique<FatJetCorrector>(config.fatJetCorrections);
 
     //--------------------------
     //Luminosity
@@ -259,18 +250,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     lumiJSON["2018"]        = comJSON+"Cert_314472-325175_13TeV_Legacy2018_Collisions18_JSON.txt";
 	lumiMask = new LumiMask(lumiJSON[year]);
 
-    //--------------------------
-    // t-tagging WPs
-    //--------------------------
-    //https://indico.cern.ch/event/1152827/contributions/4840404/attachments/2428856/4162159/ParticleNet_SFs_ULNanoV9_JMAR_25April2022_PK.pdf
-    //For mis-tag rate of 0.5% = 0p5
-    std::map<std::string, double> topTagWPs;
-    topTagWPs["2016Pre"]     = 0.74; 
-    topTagWPs["2016Post"]    = 0.73; 
-    topTagWPs["2017"]        = 0.80; 
-    topTagWPs["2018"]        = 0.80; 
-    auto tTagFF  = correction::CorrectionSet::from_file(jmeJ[year]+"/jmar.json");
-    tTagRef = tTagFF->at("ParticleNet_Top_Nominal");
+    topTagCorrector_ = std::make_unique<TopTagCorrector>(config.topTagCorrections);
 
     selector = new Selector();
     selector->configureMuonSelection(config.muonSelection);
@@ -278,6 +258,8 @@ makeNtuple::makeNtuple(int ac, char** av)
     selector->configurePhotonSelection(config.photonSelection);
     selector->configureJetSelection(config.jetSelection);
     selector->configureJetCorrections(*jetCorrector_);
+    selector->configureFatJetSelection(config.fatJetSelection);
+    selector->configureFatJetCorrections(*fatJetCorrector_);
     evtPick = new EventPick("");
     selector->year = year;
     evtPick->year = year;
@@ -302,11 +284,6 @@ makeNtuple::makeNtuple(int ac, char** av)
     bool isE5 = sampleType.find("TTGamma_Hadronic_Pt200") != std::string::npos;//ISR, FSR too large
     selector->isQCD = isE0 || isE1 || isE2 || isE3 || isE4 || isE5; 
 
-    selector->topTagWp = topTagWPs[year];
-    if (isMC){
-    	selector->initJER(jerRefSF, jerRefSF8, jerRefReso, jerRefReso8);
-        cout << "After selector jerRefSF"<< jerRefSF<<endl;
-    }
     selector->systVariation = systVar;
     // AK4 b-tag threshold is configured with the jet selection.
     //top pt Reweighting is applied only for ttgamma, ttbar and signal samples
@@ -1183,12 +1160,8 @@ void makeNtuple::FillEvent(std::string year){
     fatJetVectors.clear();
     jetResolutionVectors.clear();
     jetBtagVectors.clear();
-    double ttagW_down = 1.0;
-    double ttagW = 1.0;
-    double ttagW_up = 1.0;
     for (int i_fatJet = 0; i_fatJet <_nFatJet; i_fatJet++){
         int fatJetInd = selector->fatJets.at(i_fatJet);
-        int topSFInd = selector->fatJets.at(0);
         auto tPt  = tree->fatJetPt_[fatJetInd];
         auto tEta = tree->fatJetEta_[fatJetInd];
         //std::cout<<tree->fatJetPt_[fatJetInd]<<std::endl;
@@ -1202,16 +1175,12 @@ void makeNtuple::FillEvent(std::string year){
                 tree->fatJetPhi_[fatJetInd], 
                 tree->fatJetMass_[fatJetInd]);
         fatJetVectors.push_back(fatJetVector);
-	    if(isMC) {
-            if(tPt>1200.) tPt = 1199.;
-            ttagW_down  = ttagW_down * tTagRef->evaluate({tEta, tPt, "down", "0p5"}); 
-            ttagW       = ttagW * tTagRef->evaluate({tEta, tPt, "nom",  "0p5"});            
-            ttagW_up    = ttagW_up * tTagRef->evaluate({tEta, tPt, "up",   "0p5"}); 
-        }
     }
-    _TopWeight_Do = ttagW_down; 
-    _TopWeight    = ttagW;
-    _TopWeight_Up = ttagW_up;
+    TopTagScaleFactors topWeights;
+    if (isMC) topWeights = topTagCorrector_->evaluate(tree->fatJetBranches().view(), selector->fatJets);
+    _TopWeight_Do = topWeights.down;
+    _TopWeight = topWeights.nominal;
+    _TopWeight_Up = topWeights.up;
 
     if (_fatJetPt.size() > 0) {
         _fatJetPt0 = _fatJetPt[0];
