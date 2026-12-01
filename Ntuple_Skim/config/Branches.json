@@ -19,5 +19,18 @@
     "is_tracker": {"name": "Muon_isTracker", "required": true},
     "dxy": {"name": "Muon_dxy", "required": true},
     "dz": {"name": "Muon_dz", "required": true}
+  },
+  "electron": {
+    "count": {"name": "nElectron", "required": true},
+    "charge": {"name": "Electron_charge", "required": true},
+    "pt": {"name": "Electron_pt", "required": true},
+    "eta": {"name": "Electron_eta", "required": true},
+    "phi": {"name": "Electron_phi", "required": true},
+    "mass": {"name": "Electron_mass", "required": true},
+    "delta_eta_sc": {"name": "Electron_deltaEtaSC", "required": true},
+    "cut_based_id": {"name": "Electron_cutBased", "required": true},
+    "mini_pf_rel_iso": {"name": "Electron_miniPFRelIso_all", "required": true},
+    "mva_iso_wp80": {"name": "Electron_mvaFall17V2Iso_WP80", "required": true},
+    "mva_iso_wpl": {"name": "Electron_mvaFall17V2Iso_WPL", "required": true}
   }
 }

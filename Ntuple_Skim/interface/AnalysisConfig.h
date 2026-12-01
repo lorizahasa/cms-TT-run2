@@ -2,6 +2,7 @@
 #define NTUPLE_ANALYSIS_CONFIG_H
 
 #include <map>
+#include <array>
 #include <string>
 
 struct MuonSelectionConfig {
@@ -18,6 +19,22 @@ struct HistogramInput {
     std::string histogram;
 };
 
+struct ElectronSelectionConfig {
+    double promptMinPt, looseMinPt, maxAbsEta, gapMinAbsSCEta, gapMaxAbsSCEta;
+};
+
+struct ElectronTriggerBin {
+    HistogramInput nominal, down, up;
+};
+
+struct ElectronCorrectionConfig {
+    HistogramInput identification, reconstruction;
+    std::array<double, 2> triggerPtEdges;
+    std::array<ElectronTriggerBin, 3> trigger;
+    double vertexNominal, vertexDown, vertexUp;
+    std::string identificationWorkingPoint;
+};
+
 struct MuonCorrectionConfig {
     HistogramInput identification, isolation, trigger;
 };
@@ -27,12 +44,16 @@ struct BranchInput {
     bool required;
 };
 using MuonBranchConfig = std::map<std::string, BranchInput>;
+using ElectronBranchConfig = std::map<std::string, BranchInput>;
 
 // Parse configuration once; physics calculations never look up JSON keys.
 struct AnalysisConfig {
     MuonSelectionConfig muonSelection;
     MuonCorrectionConfig muonCorrections;
     MuonBranchConfig muonBranches;
+    ElectronSelectionConfig electronSelection;
+    ElectronCorrectionConfig electronCorrections;
+    ElectronBranchConfig electronBranches;
     static AnalysisConfig load(const std::string& directory, const std::string& era);
 };
 

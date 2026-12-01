@@ -1,9 +1,10 @@
 #include<iostream>
 #include "../interface/EventTree.h"
 #include "../interface/MuonBranches.h"
+#include "../interface/ElectronBranches.h"
 
 EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames,
-                     const MuonBranchConfig& muonConfig){
+                     const MuonBranchConfig& muonConfig, const ElectronBranchConfig& electronConfig){
     auto input = std::make_unique<TChain>("Events");
     chain = input.get();
 
@@ -84,40 +85,8 @@ EventTree::EventTree(int nFiles, bool xRootDAccess, string year, bool isData, ch
     chain->SetBranchAddress("MET_phi", &MET_phi_);
 
 
-    // electrons	
-    chain->SetBranchStatus("nElectron",1);
-    chain->SetBranchAddress("nElectron", &nEle_);
-
-    chain->SetBranchStatus("Electron_charge",1);
-    chain->SetBranchAddress("Electron_charge", &eleCharge_);	
-    
-    chain->SetBranchStatus("Electron_pt",1);
-    chain->SetBranchAddress("Electron_pt", &elePt_);
-    
-    chain->SetBranchStatus("Electron_deltaEtaSC",1);
-    chain->SetBranchAddress("Electron_deltaEtaSC", &eleDeltaEtaSC_);
-    
-    chain->SetBranchStatus("Electron_eta",1);
-    chain->SetBranchAddress("Electron_eta", &eleEta_);
-    
-    chain->SetBranchStatus("Electron_phi",1);
-    chain->SetBranchAddress("Electron_phi", &elePhi_);
-    
-    chain->SetBranchStatus("Electron_mass",1);
-    chain->SetBranchAddress("Electron_mass", &eleMass_);
-
-    chain->SetBranchStatus("Electron_cutBased",1);
-    chain->SetBranchAddress("Electron_cutBased", &eleID_);
-    
-    chain->SetBranchStatus("Electron_miniPFRelIso_all",1);
-    chain->SetBranchAddress("Electron_miniPFRelIso_all", &eleMiniPFRelIso_);
-
-    chain->SetBranchStatus("Electron_mvaFall17V2Iso_WP80",1);
-    chain->SetBranchAddress("Electron_mvaFall17V2Iso_WP80", &eleMVAFall17V2Iso_WP80_);
-
-    chain->SetBranchStatus("Electron_mvaFall17V2Iso_WPL",1);
-    chain->SetBranchAddress("Electron_mvaFall17V2Iso_WPL", &eleMVAFall17V2Iso_WPL_);
-
+    electronBranches_ = std::make_unique<ElectronBranches>(*this, electronConfig);
+    electronBranches_->bind(*chain);
 
     muonBranches_ = std::make_unique<MuonBranches>(*this, muonConfig);
     muonBranches_->bind(*chain);
@@ -362,10 +331,15 @@ Long64_t EventTree::GetEntries(){
 
 Int_t EventTree::GetEntry(Long64_t entry){
     muonBranches_->prepareEntry(*chain, entry);
+    electronBranches_->prepareEntry(*chain, entry);
     chain->GetEntry(entry);
     return chain->GetEntries();
 }
 
 const MuonBranches& EventTree::muonBranches() const {
     return *muonBranches_;
+}
+
+const ElectronBranches& EventTree::electronBranches() const {
+    return *electronBranches_;
 }

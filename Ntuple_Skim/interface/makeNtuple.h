@@ -37,7 +37,7 @@
 
 #include "ReaderLumiSF.h"
 #include "MuonCorrector.h"
-#include "ReaderEleSF.h"
+#include "ElectronCorrector.h"
 #include "ReaderPhoSF.h"
 #include "ReaderLumiMask.h"
 
@@ -75,7 +75,7 @@ class makeNtuple {
 
     correction::Correction::Ref tTagRef; 
     std::unique_ptr<MuonCorrector> muCorrector_;
-    ElectronSF* eleSF;
+    std::unique_ptr<ElectronCorrector> eleCorrector_;
     LumiMask* lumiMask;
     PhotonSF* phoSF;
 

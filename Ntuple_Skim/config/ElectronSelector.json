@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "prompt_min_pt_GeV": 40.0,
+  "loose_min_pt_GeV": 30.0,
+  "max_abs_eta": 2.4,
+  "gap_min_abs_sc_eta": 1.4442,
+  "gap_max_abs_sc_eta": 1.566
+}

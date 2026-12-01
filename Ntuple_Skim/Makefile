@@ -9,7 +9,8 @@ BUILD_FLAGS := $(CORR_A) $(ROOT_I) $(JSON_I) -D STANDALONE
 
 # Keep the original build optimization level for the first physics comparison.
 OBJECTS := src/JECvariation.o src/EventTree.o src/Selector.o src/EventPick.o \
-           src/AnalysisConfig.o src/MuonBranches.o src/MuonSelector.o src/MuonCorrector.o
+           src/AnalysisConfig.o src/MuonBranches.o src/MuonSelector.o src/MuonCorrector.o \
+           src/ElectronBranches.o src/ElectronSelector.o src/ElectronCorrector.o
 LOCAL_HEADERS := $(wildcard interface/*.h)
 
 .PHONY: all clean

@@ -1,0 +1,21 @@
+Electron Ntuple components and JSON configuration
+
+- Extract ElectronBranches, ElectronSelector and ElectronCorrector into
+  .cc/.h pairs, following the muon structure without changing physics settings.
+- Store thresholds, gap boundaries, branch names, era-specific correction
+  maps, trigger pT boundaries and the 2017 vertex correction in config/.
+- Validate electron branch types/count shapes on input-file transitions and
+  guard array capacity before payload reads. Own calibration histograms and
+  report missing/incompatible inputs through contextual exceptions.
+- Replace the old ElectronSF reader and delegate from the existing event
+  loop. Preserve the ROOT output schema, muon fix and other object logic.
+- Record fixes and open ID/SF and trigger-variation questions in
+  Ntuple_Skim/fixed_bug.txt. Those physics prescriptions remain unchanged.
+
+Validation uses the saved 2016Post reference after the separate muon fix:
+both channels, two signal spins, dominant backgrounds, data and JEC/JER cases.
+Focused checks cover selection boundaries, exact correction values across
+all four eras and input failures. Comparison artifacts remain local.
+All 11 final cases match exactly: selected entries, schemas, cutflows and all
+saved branches, covering 977,608 processed skim entries. The tests preserve
+the current calibration prescriptions; they do not resolve the open questions.

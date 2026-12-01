@@ -110,50 +110,17 @@ void Selector::filterMuons() {
     }
 }
 
+void Selector::configureElectronSelection(const ElectronSelectionConfig& config) {
+    electronSelector_ = std::make_unique<ElectronSelector>(config);
+}
+
 void Selector::filterElectrons() {
+    if (!electronSelector_) throw std::logic_error("ElectronSelector has not been configured");
+    auto selected = electronSelector_->select(tree->electronBranches().view());
+    electrons = std::move(selected.prompt);
+    electronsLoose = std::move(selected.loose);
     if (tree->event_ == printEvent) {
-        std::cout << "Found Event, Starting Electrons" << std::endl;
-        std::cout << " nEle = " << tree->nEle_ << std::endl;
-    }
-    for (int eleInd = 0; eleInd < tree->nEle_; ++eleInd) {
-        double eta     = tree->eleEta_[eleInd];
-        double absEta  = std::abs(eta);
-        double scEta   = eta + tree->eleDeltaEtaSC_[eleInd];
-        double absScEta= std::abs(scEta);
-        double pt      = tree->elePt_[eleInd];
-
-        // Avoid the EB-EE gap.
-        bool passEtaEBEEGap = (absScEta < 1.4442) || (absScEta > 1.566);
-
-        // Medium electron IDs
-        bool passVetoID  = tree->eleMVAFall17V2Iso_WPL_[eleInd];
-        bool passTightID = tree->eleMVAFall17V2Iso_WP80_[eleInd];
-
-        bool eleSel   = (passEtaEBEEGap &&
-                         absEta <= 2.4 &&
-                         pt >= 40.0 &&
-                         passTightID);
-        bool looseSel = (passEtaEBEEGap &&
-                         absEta <= 2.4 &&
-                         pt >= 30.0 &&
-                         passVetoID &&
-                         !eleSel);
-        if (eleSel)
-            electrons.push_back(eleInd);
-        else if (looseSel)
-            electronsLoose.push_back(eleInd);
-
-        if (tree->event_ == printEvent) {
-            std::cout << "-- Electron " << eleInd 
-                      << " eleSel = "   << eleSel 
-                      << " looseSel = " << looseSel 
-                      << " pt = "       << pt 
-                      << " eta = "      << eta 
-                      << " phi = "      << tree->elePhi_[eleInd]
-                      << " tightID = "  << passTightID 
-                      << " vetoID = "   << passVetoID 
-                      << std::endl;
-        }
+        std::cout << "Electron prompt/loose selection: " << electrons.size() << "/" << electronsLoose.size() << std::endl;
     }
 }
 

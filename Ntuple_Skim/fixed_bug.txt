@@ -86,3 +86,61 @@ Focused checks: 14 selection edge cases and 420 era/eta/pT/variation SF
 comparisons pass with the corrected selection.
 Detailed event identities and branch comparisons are recorded locally in
 local_runs/muon_srp_2016Post_20261130/impact_parameter_fix/fix_effects.json.
+
+NT006 -- Electron calibration ownership and input validation
+Previous behavior: unchecked ROOT file/histogram dereferences could crash;
+the electron calibration files stayed open and their histograms had no owner.
+Fix: ElectronCorrector validates histogram dimensions, detaches/owns the maps
+and closes each source file. Missing files/maps and nonfinite inputs throw
+contextual exceptions, which main reports with a nonzero exit.
+Measured effect: 1,188 comparisons across all four eras, eleven pT values,
+nine signed SC eta values and three variations match the original total,
+ID, reconstruction and trigger SFs exactly, including the 2017 vertex factor.
+Seven missing-file/map/dimension/nonfinite-input checks are rejected.
+No calibration input or variation prescription has been replaced.
+
+NT007 -- Electron input arrays had no dedicated schema/capacity check
+Previous behavior: missing or incompatible electron branches could continue
+after ROOT errors; electron arrays had no count guard before payload reads.
+Fix: ElectronBranches validates required names, types, count leaves and array
+shape at input-file transitions, and reads nElectron before the payload.
+Counts above the existing capacity of 100 are errors; no events are silently
+skipped or truncated. Missing inputs are not replaced with invented defaults.
+Measured effect: valid/repeated/zero/100-electron entries pass. Missing fields,
+wrong types, 101-electron payloads, wrong count leaves, extra dimensions and
+an invalid second file are rejected in local fixtures.
+
+Electron selection/configuration extraction
+-------------------------------------------
+ElectronBranches, ElectronSelector and ElectronCorrector separate branch
+access, object selection and correction evaluation. AnalysisConfig loads typed
+electron settings from JSON. The existing MVA WP80/WPL selections, 40/30 GeV
+thresholds, eta acceptance, gap rejection, correction products and output schema
+are retained. The 545 focused selection cases reproduce the original cuts.
+The 2016Post reference is the saved output after the separate muon fix, NT005;
+this avoids attributing that intentional change to the electron extraction.
+Final measured result: all 11 cases match that reference exactly, including
+input identities, selected entries, cutflow histograms, output schema and every
+saved scalar/vector branch (179 MC branches; 128 data branches). The runs cover
+977,608 processed skim entries across both channels, two signal spins, ttbar,
+ttgamma, ZZ, data and signal JEC/JER variations. This is a regression comparison
+of saved subsets, not validation of the unresolved calibration prescriptions.
+All nine malformed electron configuration checks fail before input-file access.
+Local records: local_runs/electron_srp_2016Post_20261130/.
+Final comparison: final/comparisons.json; source/config/executable hashes were
+verified against its frozen snapshot before committing.
+
+Open electron physics findings -- NOT fixed in this extraction
+-------------------------------------------------------------
+OPEN-E01: prompt electron selection uses mvaFall17V2Iso_WP80, but all four
+configured electron ID SF files are the cut-based Tight files. Matching MVA80iso
+files exist locally. Confirm the intended ID/SF pair before changing calibration
+inputs; then measure its effect separately. The trigger SF derivation/selection
+compatibility also needs checking. No correction is silently switched here.
+
+OPEN-E02: the trigger reader selects Central/Down/Up eta histograms according
+to the variation and additionally shifts by 0/-1/+1 times that histogram's bin
+error. Nonzero bin errors are present in each era and pT interval. Establish
+whether these represent an independent uncertainty before changing the rule;
+this code inspection alone does not prove double counting. Exact diagnostics
+are saved in trigger_map_diagnostics.json in the local electron comparison dir.

@@ -94,8 +94,58 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
                                   histogram(c.at("isolation"), "muon isolation"),
                                   histogram(c.at("trigger"), "muon trigger")};
 
+        const auto es = read(base / "ElectronSelector.json");
+        keys(es, {"schema_version", "prompt_min_pt_GeV", "loose_min_pt_GeV", "max_abs_eta",
+                  "gap_min_abs_sc_eta", "gap_max_abs_sc_eta"}, "ElectronSelector");
+        result.electronSelection = {es.at("prompt_min_pt_GeV").get<double>(),
+            es.at("loose_min_pt_GeV").get<double>(), es.at("max_abs_eta").get<double>(),
+            es.at("gap_min_abs_sc_eta").get<double>(), es.at("gap_max_abs_sc_eta").get<double>()};
+        const auto& e = result.electronSelection;
+        positive(e.promptMinPt, "electron prompt_min_pt_GeV");
+        positive(e.looseMinPt, "electron loose_min_pt_GeV");
+        positive(e.maxAbsEta, "electron max_abs_eta");
+        positive(e.gapMinAbsSCEta, "electron gap_min_abs_sc_eta");
+        positive(e.gapMaxAbsSCEta, "electron gap_max_abs_sc_eta");
+        if (e.looseMinPt > e.promptMinPt || e.gapMinAbsSCEta >= e.gapMaxAbsSCEta)
+            throw std::runtime_error("Invalid electron selection thresholds");
+
+        const auto ec = read(base / "ElectronCorrector.json");
+        keys(ec, {"schema_version", "eras"}, "ElectronCorrector");
+        keys(ec.at("eras"), eras, "ElectronCorrector eras");
+        const auto& ce = ec.at("eras").at(era);
+        keys(ce, {"identification", "reconstruction", "identification_working_point",
+                  "trigger_pt_edges_GeV", "trigger", "vertex"}, "ElectronCorrector " + era);
+        auto& out = result.electronCorrections;
+        out.identification = histogram(ce.at("identification"), "electron identification");
+        out.reconstruction = histogram(ce.at("reconstruction"), "electron reconstruction");
+        out.identificationWorkingPoint = ce.at("identification_working_point").get<std::string>();
+        if (out.identificationWorkingPoint.empty()) throw std::runtime_error("Empty electron SF working point");
+        const auto& edges = ce.at("trigger_pt_edges_GeV");
+        const auto& bins = ce.at("trigger");
+        if (!edges.is_array() || edges.size() != 2 || !bins.is_array() || bins.size() != 3)
+            throw std::runtime_error("Electron trigger requires two edges and three intervals");
+        for (std::size_t i = 0; i < 2; ++i) {
+            out.triggerPtEdges[i] = edges.at(i).get<double>();
+            positive(out.triggerPtEdges[i], "electron trigger pT edge");
+        }
+        if (out.triggerPtEdges[0] >= out.triggerPtEdges[1]) throw std::runtime_error("Unordered electron trigger edges");
+        for (std::size_t i = 0; i < 3; ++i) {
+            keys(bins.at(i), {"nominal", "down", "up"}, "electron trigger interval");
+            out.trigger[i] = {histogram(bins.at(i).at("nominal"), "electron trigger nominal"),
+                             histogram(bins.at(i).at("down"), "electron trigger down"),
+                             histogram(bins.at(i).at("up"), "electron trigger up")};
+        }
+        const auto& vertex = ce.at("vertex");
+        keys(vertex, {"nominal", "down", "up"}, "electron trigger vertex correction");
+        out.vertexNominal = vertex.at("nominal").get<double>();
+        out.vertexDown = vertex.at("down").get<double>();
+        out.vertexUp = vertex.at("up").get<double>();
+        positive(out.vertexNominal, "electron vertex nominal");
+        positive(out.vertexDown, "electron vertex down");
+        positive(out.vertexUp, "electron vertex up");
+
         const auto branches = read(base / "Branches.json");
-        keys(branches, {"schema_version", "muon"}, "Branches");
+        keys(branches, {"schema_version", "muon", "electron"}, "Branches");
         const std::set<std::string> fields{"count", "charge", "pt", "eta", "phi", "mass",
             "medium_id", "tight_id", "high_pt_id", "high_purity", "tk_iso_id",
             "pf_rel_iso", "tk_rel_iso", "is_pf", "is_global", "is_tracker", "dxy", "dz"};
@@ -109,8 +159,19 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
                 throw std::runtime_error("Muon branches must be required, nonempty and unique: " + field);
             result.muonBranches.emplace(field, std::move(value));
         }
+        const std::set<std::string> electronFields{"count", "charge", "pt", "eta", "phi", "mass",
+            "delta_eta_sc", "cut_based_id", "mini_pf_rel_iso", "mva_iso_wp80", "mva_iso_wpl"};
+        keys(branches.at("electron"), electronFields, "electron branches");
+        for (const auto& field : electronFields) {
+            const auto& b = branches.at("electron").at(field);
+            keys(b, {"name", "required"}, "electron branch " + field);
+            BranchInput value{b.at("name").get<std::string>(), b.at("required").get<bool>()};
+            if (value.name.empty() || !value.required || !names.insert(value.name).second)
+                throw std::runtime_error("Electron branches must be required, nonempty and unique: " + field);
+            result.electronBranches.emplace(field, std::move(value));
+        }
         return result;
     } catch (const std::exception& error) {
-        throw std::runtime_error("Muon configuration (" + era + ", " + directory + "): " + error.what());
+        throw std::runtime_error("Analysis configuration (" + era + ", " + directory + "): " + error.what());
     }
 }

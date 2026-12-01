@@ -145,7 +145,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     cout << "HERE: "<<year<< endl;          
     const char* configDirectory = std::getenv("NTUPLE_CONFIG_DIR");
     const auto config = AnalysisConfig::load(configDirectory ? configDirectory : "config", year);
-    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches);
+    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches, config.electronBranches);
     pos = sampleType.find("__");
     if (pos != std::string::npos){
 	systematicType = sampleType.substr(pos+2,sampleType.length());
@@ -188,41 +188,7 @@ makeNtuple::makeNtuple(int ac, char** av)
 
     muCorrector_ = std::make_unique<MuonCorrector>(config.muonCorrections);
 
-    //--------------------------
-    //Electron SFs
-    //--------------------------
-    //https://twiki.cern.ch/twiki/bin/view/CMS/EgammaUL2016To2018
-    //ID files
-    std::map<std::string, string> eIDFiles;
-    string comEleID = "weight/EleSF/egammaEffi.txt_";
-    //eIDFiles["2016Pre"]  = comEleID+"Ele_wp80iso_preVFP_EGM2D.root"; 
-    //eIDFiles["2016Post"] = comEleID+"Ele_wp80iso_postVFP_EGM2D.root"; 
-    //eIDFiles["2017"]        = comEleID+"EGM2D_MVA80iso_UL17.root"; 
-    //eIDFiles["2018"]        = comEleID+"Ele_wp80iso_EGM2D.root"; 
-    eIDFiles["2016Pre"]  = comEleID+"Ele_Tight_preVFP_EGM2D.root";
-    eIDFiles["2016Post"] = comEleID+"Ele_Tight_postVFP_EGM2D.root";
-    eIDFiles["2017"]        = comEleID+"EGM2D_Tight_UL17.root";
-    eIDFiles["2018"]        = comEleID+"Ele_Tight_EGM2D.root";
-    //Reco files
-    std::map<std::string, string> eRecoFiles;
-    string comEleReco = "weight/EleSF/egammaEffi_ptAbove20.txt_EGM2D_"; 
-    eRecoFiles["2016Pre"]  = comEleReco+"UL2016preVFP.root"; 
-    eRecoFiles["2016Post"] = comEleReco+"UL2016postVFP.root"; 
-    eRecoFiles["2017"]        = comEleReco+"UL2017.root"; 
-    eRecoFiles["2018"]        = comEleReco+"UL2018.root"; 
-    //Trig files
-    //Taken from W' analysis
-    //https://indico.cern.ch/event/1146225/contributions/4835158/attachments/2429997/4160813/HLTSFsWprime%20.pdf
-    std::map<std::string, string> eTrigFiles;
-    string comEleTrig = "weight/EleSF/ElecTriggerSF"; //Derived SFs
-   // string comEleTrig = "weight/EleSF/egammaEffi.txt_TrigSFTightID_";
-    eTrigFiles["2016Pre"]  = comEleTrig+"2016Pre.root";
-    eTrigFiles["2016Post"] = comEleTrig+"2016Post.root";
-    eTrigFiles["2017"]        = comEleTrig+"2017.root";
-    eTrigFiles["2018"]        = comEleTrig+"2018.root";
-   
-    //Initiate the electron SF reader
-	eleSF = new ElectronSF(eIDFiles[year], eRecoFiles[year], eTrigFiles[year]);
+    eleCorrector_ = std::make_unique<ElectronCorrector>(config.electronCorrections);
 
     //--------------------------
     //Photon SFs
@@ -399,6 +365,7 @@ makeNtuple::makeNtuple(int ac, char** av)
 
     selector = new Selector();
     selector->configureMuonSelection(config.muonSelection);
+    selector->configureElectronSelection(config.electronSelection);
     evtPick = new EventPick("");
     selector->year = year;
     evtPick->year = year;
@@ -968,34 +935,25 @@ makeNtuple::makeNtuple(int ac, char** av)
                     _muEffWeight_Trig_Up = up.trigger;
                 }
                 if (evtPick->passPreselEle) {
-                    int eleInd_ = selector->electrons.at(0);
-                    vector<double> eleWeights    = eleSF->getEleSFs(tree->elePt_[eleInd_],tree->eleEta_[eleInd_] + tree->eleDeltaEtaSC_[eleInd_],1, tree->event_==eventNum);
-                    vector<double> eleWeights_Do = eleSF->getEleSFs(tree->elePt_[eleInd_],tree->eleEta_[eleInd_] + tree->eleDeltaEtaSC_[eleInd_],0);
-                    vector<double> eleWeights_Up = eleSF->getEleSFs(tree->elePt_[eleInd_],tree->eleEta_[eleInd_] + tree->eleDeltaEtaSC_[eleInd_],2);
-                
-                
-                    _eleEffWeight    = eleWeights.at(0);
-                    _eleEffWeight_Do = eleWeights_Do.at(0);
-                    _eleEffWeight_Up = eleWeights_Up.at(0);
-                
-                    _eleEffWeight_Id    = eleWeights.at(1)   ;
-                    _eleEffWeight_Id_Do = eleWeights_Do.at(1);
-                    _eleEffWeight_Id_Up = eleWeights_Up.at(1);
-                
-                    _eleEffWeight_Reco    = eleWeights.at(2)    ;
-                    _eleEffWeight_Reco_Do = eleWeights_Do.at(2) ;
-                    _eleEffWeight_Reco_Up = eleWeights_Up.at(2) ;
-                
-                    _eleEffWeight_Trig    = eleWeights.at(3);
-                    _eleEffWeight_Trig_Do = eleWeights_Do.at(3);
-                    _eleEffWeight_Trig_Up = eleWeights_Up.at(3);
-                    //https://twiki.cern.ch/twiki/bin/viewauth/CMS/EgammaUL2016To2018#HLT_Zvtx_Scale_Factor
-                    if (year=="2017"){
-                        _eleEffWeight    = 0.991*eleWeights.at(0);
-                        _eleEffWeight_Do = 0.990*eleWeights_Do.at(0);
-                        _eleEffWeight_Up = 0.992*eleWeights_Up.at(0);
-        	        }
-        	    }
+                    const int eleIndex = selector->electrons.at(0);
+                    // Preserve the existing SC eta expression and SF product.
+                    const double scEta = tree->eleEta_[eleIndex] + tree->eleDeltaEtaSC_[eleIndex];
+                    const auto nominal = eleCorrector_->evaluate(tree->elePt_[eleIndex], scEta, ElectronVariation::Nominal);
+                    const auto down = eleCorrector_->evaluate(tree->elePt_[eleIndex], scEta, ElectronVariation::Down);
+                    const auto up = eleCorrector_->evaluate(tree->elePt_[eleIndex], scEta, ElectronVariation::Up);
+                    _eleEffWeight = nominal.total;
+                    _eleEffWeight_Do = down.total;
+                    _eleEffWeight_Up = up.total;
+                    _eleEffWeight_Id = nominal.identification;
+                    _eleEffWeight_Id_Do = down.identification;
+                    _eleEffWeight_Id_Up = up.identification;
+                    _eleEffWeight_Reco = nominal.reconstruction;
+                    _eleEffWeight_Reco_Do = down.reconstruction;
+                    _eleEffWeight_Reco_Up = up.reconstruction;
+                    _eleEffWeight_Trig = nominal.trigger;
+                    _eleEffWeight_Trig_Do = down.trigger;
+                    _eleEffWeight_Trig_Up = up.trigger;
+                }
                 //https://twiki.cern.ch/twiki/bin/viewauth/CMS/L1ECALPrefiringWeightRecipe
                 if (year=="2016Pre" || year=="2016Post" || year=="2017"){
                     _prefireSF_Do   = tree->prefireDn_;

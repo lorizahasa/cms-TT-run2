@@ -10,6 +10,7 @@
 #include "AnalysisConfig.h"
 
 class MuonBranches;
+class ElectronBranches;
 
 using namespace std;
 const Int_t maxP = 600;
@@ -17,11 +18,12 @@ const Int_t maxP = 600;
 class EventTree{
  public:
     EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames,
-              const MuonBranchConfig& muonConfig);
+              const MuonBranchConfig& muonConfig, const ElectronBranchConfig& electronConfig);
     ~EventTree();
     Long64_t GetEntries();
     Int_t GetEntry(Long64_t entry);
     const MuonBranches& muonBranches() const;
+    const ElectronBranches& electronBranches() const;
     
     TChain* chain;
     
@@ -191,6 +193,7 @@ class EventTree{
     Float_t  rho_;
 private:
     std::unique_ptr<MuonBranches> muonBranches_;
+    std::unique_ptr<ElectronBranches> electronBranches_;
     
 
 };

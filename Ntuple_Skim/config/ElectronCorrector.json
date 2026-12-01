@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "eras": {
+    "2016Pre": {
+      "identification": {
+        "file": "weight/EleSF/egammaEffi.txt_Ele_Tight_preVFP_EGM2D.root",
+        "histogram": "EGamma_SF2D"
+      },
+      "reconstruction": {
+        "file": "weight/EleSF/egammaEffi_ptAbove20.txt_EGM2D_UL2016preVFP.root",
+        "histogram": "EGamma_SF2D"
+      },
+      "identification_working_point": "cutBasedTight",
+      "trigger_pt_edges_GeV": [
+        120.0,
+        200.0
+      ],
+      "trigger": [
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2016Pre.root",
+            "histogram": "Central_eta_lowpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2016Pre.root",
+            "histogram": "Down_eta_lowpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2016Pre.root",
+            "histogram": "Up_eta_lowpt"
+          }
+        },
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2016Pre.root",
+            "histogram": "Central_eta_midpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2016Pre.root",
+            "histogram": "Down_eta_midpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2016Pre.root",
+            "histogram": "Up_eta_midpt"
+          }
+        },
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2016Pre.root",
+            "histogram": "Central_eta_highpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2016Pre.root",
+            "histogram": "Down_eta_highpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2016Pre.root",
+            "histogram": "Up_eta_highpt"
+          }
+        }
+      ],
+      "vertex": {
+        "nominal": 1.0,
+        "down": 1.0,
+        "up": 1.0
+      }
+    },
+    "2016Post": {
+      "identification": {
+        "file": "weight/EleSF/egammaEffi.txt_Ele_Tight_postVFP_EGM2D.root",
+        "histogram": "EGamma_SF2D"
+      },
+      "reconstruction": {
+        "file": "weight/EleSF/egammaEffi_ptAbove20.txt_EGM2D_UL2016postVFP.root",
+        "histogram": "EGamma_SF2D"
+      },
+      "identification_working_point": "cutBasedTight",
+      "trigger_pt_edges_GeV": [
+        120.0,
+        200.0
+      ],
+      "trigger": [
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2016Post.root",
+            "histogram": "Central_eta_lowpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2016Post.root",
+            "histogram": "Down_eta_lowpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2016Post.root",
+            "histogram": "Up_eta_lowpt"
+          }
+        },
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2016Post.root",
+            "histogram": "Central_eta_midpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2016Post.root",
+            "histogram": "Down_eta_midpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2016Post.root",
+            "histogram": "Up_eta_midpt"
+          }
+        },
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2016Post.root",
+            "histogram": "Central_eta_highpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2016Post.root",
+            "histogram": "Down_eta_highpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2016Post.root",
+            "histogram": "Up_eta_highpt"
+          }
+        }
+      ],
+      "vertex": {
+        "nominal": 1.0,
+        "down": 1.0,
+        "up": 1.0
+      }
+    },
+    "2017": {
+      "identification": {
+        "file": "weight/EleSF/egammaEffi.txt_EGM2D_Tight_UL17.root",
+        "histogram": "EGamma_SF2D"
+      },
+      "reconstruction": {
+        "file": "weight/EleSF/egammaEffi_ptAbove20.txt_EGM2D_UL2017.root",
+        "histogram": "EGamma_SF2D"
+      },
+      "identification_working_point": "cutBasedTight",
+      "trigger_pt_edges_GeV": [
+        120.0,
+        200.0
+      ],
+      "trigger": [
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2017.root",
+            "histogram": "Central_eta_lowpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2017.root",
+            "histogram": "Down_eta_lowpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2017.root",
+            "histogram": "Up_eta_lowpt"
+          }
+        },
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2017.root",
+            "histogram": "Central_eta_midpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2017.root",
+            "histogram": "Down_eta_midpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2017.root",
+            "histogram": "Up_eta_midpt"
+          }
+        },
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2017.root",
+            "histogram": "Central_eta_highpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2017.root",
+            "histogram": "Down_eta_highpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2017.root",
+            "histogram": "Up_eta_highpt"
+          }
+        }
+      ],
+      "vertex": {
+        "nominal": 0.991,
+        "down": 0.99,
+        "up": 0.992
+      }
+    },
+    "2018": {
+      "identification": {
+        "file": "weight/EleSF/egammaEffi.txt_Ele_Tight_EGM2D.root",
+        "histogram": "EGamma_SF2D"
+      },
+      "reconstruction": {
+        "file": "weight/EleSF/egammaEffi_ptAbove20.txt_EGM2D_UL2018.root",
+        "histogram": "EGamma_SF2D"
+      },
+      "identification_working_point": "cutBasedTight",
+      "trigger_pt_edges_GeV": [
+        120.0,
+        200.0
+      ],
+      "trigger": [
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2018.root",
+            "histogram": "Central_eta_lowpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2018.root",
+            "histogram": "Down_eta_lowpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2018.root",
+            "histogram": "Up_eta_lowpt"
+          }
+        },
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2018.root",
+            "histogram": "Central_eta_midpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2018.root",
+            "histogram": "Down_eta_midpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2018.root",
+            "histogram": "Up_eta_midpt"
+          }
+        },
+        {
+          "nominal": {
+            "file": "weight/EleSF/ElecTriggerSF2018.root",
+            "histogram": "Central_eta_highpt"
+          },
+          "down": {
+            "file": "weight/EleSF/ElecTriggerSF2018.root",
+            "histogram": "Down_eta_highpt"
+          },
+          "up": {
+            "file": "weight/EleSF/ElecTriggerSF2018.root",
+            "histogram": "Up_eta_highpt"
+          }
+        }
+      ],
+      "vertex": {
+        "nominal": 1.0,
+        "down": 1.0,
+        "up": 1.0
+      }
+    }
+  }
+}
