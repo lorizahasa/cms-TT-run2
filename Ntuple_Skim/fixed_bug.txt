@@ -336,3 +336,47 @@ processed skim entries: input identities, selected counts, schemas, cutflows
 and all saved scalar/vector branches (179 MC; 128 data). Current source/config/
 executable hashes match the frozen snapshot. Results: refactor/comparisons.json
 and final_verification.json. Deferred physics prescriptions remain unchanged.
+
+NT015 -- Reconstruction input alignment and bounds
+Previous behavior: reconstruction setup assumed aligned jet/resolution/tag
+arrays and the observable layer used unchecked assignment subscripts.
+Fix: MassReconstructor rejects inconsistent input sizes before modifying its
+state; selected-vector access in the extracted observable code is bounds
+checked. Invalid topology/fit results remain normal -9 outputs, not exceptions.
+Two malformed-array cases are rejected in focused tests. No new event cut is
+introduced and valid input permutations retain their original order.
+
+Mass reconstruction/configuration extraction
+---------------------------------------------
+MassReconstructor owns the existing combinator and returns named status,
+assignment indices, masses, chi2 and angular results. makeNtuple retains the
+ROOT schema and maps result fields to the same output variables. Masses,
+resolutions, jet limits and solver options are now loaded from JSON.
+The existing Float_t rounding points, mass-average arithmetic, solver root
+order, strict chi2 minimum comparison and b-tag priorities are retained.
+Focused comparison against frozen original algorithms: 1,300 exact cases
+(108 resolved, 432 boosted, 756 failed fits and four cross-event transitions),
+72 exact solver cases and two malformed-input checks. Float observables are
+compared by their stored bits; assignment/status results also match.
+Local records: local_runs/reconstruction_srp_2016Post_20261201/.
+Final regression: all 11 saved post-MET (1111616) 2016Post cases match exactly
+over 977,608 processed skim entries. Input identities, selected counts, schemas,
+cutflows and every saved scalar/vector branch match (179 MC; 128 data), including
+all reconstruction outputs in both topologies. Ten malformed reconstruction
+configurations are rejected before event input. Source/configuration/executable
+hashes match the frozen snapshot; see refactor/comparisons.json and
+final_verification.json. This is output-preserving extraction, not a fix of
+the physics behaviors explicitly retained below.
+
+Preserved reconstruction physics findings -- NOT fixed in this extraction
+-------------------------------------------------------------------------
+OPEN-R01: TopEventCombinatorics still stores the winning neutrino pz in an int.
+The chi2 is evaluated using the double hypothesis but output candidates use
+the truncated pz. Changing the storage type is deferred to the physics pass.
+OPEN-R02: METzCalculator retains the muon-mass hypothesis in both channels.
+The new common configuration states this explicitly; no electron-specific
+solver change has been applied during restructuring.
+OPEN-R03: boosted Reco_dr_pho_tHad still uses bhad + Wj1 + Wj2 from the last
+successful resolved assignment, rather than the current AK8 top. This state
+is isolated in three explicitly named legacy members and tested across event
+transitions. Resetting/replacing it would change outputs and is deferred.

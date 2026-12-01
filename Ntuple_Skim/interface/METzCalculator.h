@@ -24,6 +24,7 @@ class METzCalculator {
 	void SetMET(TLorentzVector MET) {
 	  MET_ = MET;
 	}
+    void SetWMass(double mass) { wMass_ = mass; }
 	/// Set Muon
 	void SetLepton(TLorentzVector lepton) {
 	  lepton_ = lepton;
@@ -64,6 +65,7 @@ class METzCalculator {
 	TLorentzVector MET_;
 	double otherSol_;
 	double leptonMass_;
+    double wMass_ = 80.4;
 };
 
 #endif

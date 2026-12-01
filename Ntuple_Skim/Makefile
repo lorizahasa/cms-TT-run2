@@ -14,7 +14,8 @@ OBJECTS := src/EventTree.o src/Selector.o src/EventPick.o \
            src/PhotonBranches.o src/PhotonSelector.o src/PhotonCorrector.o \
            src/JetBranches.o src/JetSelector.o src/JetCorrector.o src/BTagCorrector.o \
            src/FatJetBranches.o src/FatJetSelector.o src/FatJetCorrector.o src/TopTagCorrector.o \
-           src/METBranches.o src/METCorrector.o
+           src/METBranches.o src/METCorrector.o src/MassReconstructor.o \
+           src/METzCalculator.o src/TopEventCombinatorics.o
 LOCAL_HEADERS := $(wildcard interface/*.h)
 
 .PHONY: all clean
@@ -28,8 +29,8 @@ src/%.o: src/%.cc
 
 # These legacy translation units are still compiled at link time. Track all
 # local headers explicitly; their extraction into object files is a later step.
-makeNtuple: $(OBJECTS) makeNtuple.C src/OverlapRemove.cpp src/Utils.cc src/METzCalculator.cpp src/TopEventCombinatorics.cpp Makefile $(LOCAL_HEADERS)
-	$(CXX) $(CXXFLAGS) $(BUILD_FLAGS) -o $@ makeNtuple.C $(OBJECTS) src/OverlapRemove.cpp src/Utils.cc src/METzCalculator.cpp src/TopEventCombinatorics.cpp $(ROOT_L)
+makeNtuple: $(OBJECTS) makeNtuple.C src/OverlapRemove.cpp src/Utils.cc Makefile $(LOCAL_HEADERS)
+	$(CXX) $(CXXFLAGS) $(BUILD_FLAGS) -o $@ makeNtuple.C $(OBJECTS) src/OverlapRemove.cpp src/Utils.cc $(ROOT_L)
 
 -include $(OBJECTS:.o=.d)
 

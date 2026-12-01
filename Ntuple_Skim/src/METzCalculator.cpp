@@ -16,7 +16,7 @@ METzCalculator::~METzCalculator() {
 /// member functions
 double METzCalculator::Calculate(int type) {
 
-	    double M_W  = 80.4;
+	    double M_W  = wMass_;
         double M_mu =  leptonMass_;
         double emu = lepton_.E();
         double pxmu = lepton_.Px();

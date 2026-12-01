@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "top_mass_GeV": 172.5,
+  "w_mass_GeV": 80.4,
+  "mass_resolutions_GeV": {
+    "hadronic_top": 34.0,
+    "hadronic_w": 24.0,
+    "leptonic_top": 30.0,
+    "heavy_pair_difference": 230.0
+  },
+  "resolved_jet_limit": 5,
+  "boosted_jet_limit": 2,
+  "neutrino_root_strategy": 0,
+  "neutrino_lepton_type": "muon"
+}

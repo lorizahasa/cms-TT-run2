@@ -27,6 +27,7 @@
 #include "FatJetCorrector.h"
 #include "TopTagCorrector.h"
 #include "METCorrector.h"
+#include "MassReconstructor.h"
 
 #include <iomanip>
 #include <cmath>
@@ -36,8 +37,6 @@
 // Header file for the classes stored in the TTree if any.
 #include "vector"
 
-#include "METzCalculator.h"
-#include "TopEventCombinatorics.h"
 
 #include "ReaderLumiSF.h"
 #include "MuonCorrector.h"
@@ -80,6 +79,7 @@ class makeNtuple {
     std::unique_ptr<FatJetCorrector> fatJetCorrector_;
     std::unique_ptr<TopTagCorrector> topTagCorrector_;
     METCorrector metCorrector_;
+    std::unique_ptr<MassReconstructor> massReconstructor_;
     std::unique_ptr<MuonCorrector> muCorrector_;
     std::unique_ptr<ElectronCorrector> eleCorrector_;
     LumiMask* lumiMask;
@@ -323,14 +323,11 @@ class makeNtuple {
     bool  dileptonsample;
     bool  _inHEMVeto;
 
-    METzCalculator metZ;
-    TopEventCombinatorics topEvent;
     TLorentzVector jetVector;
     TLorentzVector fatJetVector;
     TLorentzVector lepVector;
     TLorentzVector lepVector2;
     TLorentzVector phoVector;
-    TLorentzVector METVector;
     TLorentzVector phoVector1;
     TLorentzVector phoVector2;
     std::vector<TLorentzVector> ljetVectors;
@@ -347,13 +344,6 @@ class makeNtuple {
     std::vector<double> jetResolutionVectors;
     std::vector<double> jetBtagVectors;
 
-    TLorentzVector topHad;
-    TLorentzVector bhad;
-    TLorentzVector blep;
-    TLorentzVector Wj1;
-    TLorentzVector Wj2;
-    TLorentzVector hadDecay;
-    TLorentzVector lepDecay;
 
     void InitVariables();
     void FillEvent(std::string year);

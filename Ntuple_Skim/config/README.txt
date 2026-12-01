@@ -15,6 +15,8 @@ FatJetSelector.json contains AK8 quality/mass/kinematic/overlap/tag cuts.
 FatJetCorrector.json contains the existing AK8 smearing references and matching.
 TopTagCorrector.json contains the ParticleNet SF input, working point and clamp.
 MET pt/phi input names are in the met group of Branches.json.
+MassReconstruction.json contains masses, fixed resolutions, jet limits and
+the existing neutrino-solver options.
 Branches.json contains the required object names, grouped by object.
 C++ retains branch types, selection algorithms and correction calculations.
 Official correction inputs in weight/ are not copied into these JSON files.
@@ -121,6 +123,30 @@ There is no separate METCorrector.json: this deterministic propagation adds
 no independent settings or calibration inputs. The call remains restricted
 to the existing MC JEC-variation path. Nominal/data MET, JER/AK8 handling,
 unclustered-energy treatment, ST and neutrino reconstruction are not changed.
+
+MassReconstructor coordinates the existing TopEventCombinatorics and
+METzCalculator. Inputs are selected object vectors, MET and aligned jet
+resolution/tag arrays; output is a named result with status, assignments,
+masses, chi2 and angular observables. Assignment indices refer to the supplied
+selected-vector order; inactive indices are -1. ROOT branch names/types stay
+in the existing output layer. Float_t result fields preserve old rounding,
+including the mass average. Failed fits retain -9 mass/fit sentinels while
+the usual transverse mass/available-object angles are still calculated.
+
+Resolved reconstruction retains the first-five AK4 limit; boosted retains
+the first-two AK4 limit and tests the existing AK8/photon collections. The
+permutation order, b-tag priorities, strict chi2 tie handling and both neutrino
+roots are unchanged. Configured resolutions remain 34/24/30/230 GeV for the
+hadronic top/W, leptonic top and heavy-mass difference; masses are 172.5/80.4 GeV.
+The original resolution reference in TopEventCombinatorics is retained:
+https://arxiv.org/pdf/1711.10949.pdf
+
+Three known behaviors are deliberately preserved until the physics pass:
+integer storage of the chosen neutrino pz, the common muon-mass hypothesis
+in both channels, and one boosted photon-to-top distance using the last
+successful resolved assignment. The latter has explicitly named compatibility
+members in MassReconstructor; it has not been silently reset or corrected.
+See OPEN-R entries in fixed_bug.txt before changing these prescriptions.
 
 MuonCorrector owns detached TH2F/TH2D histograms, closes input calibration files,
 and returns named total/ID/isolation/trigger factors for nominal/up/down.

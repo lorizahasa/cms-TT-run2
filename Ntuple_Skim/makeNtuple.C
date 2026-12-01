@@ -292,7 +292,7 @@ makeNtuple::makeNtuple(int ac, char** av)
         checkStr(sampleType, "Signal");
     cout<<"HERE-3"<<endl;
     btagCorrector_ = std::make_unique<BTagCorrector>(config.btagCorrections, sampleType);
-    topEvent.SetBtagThresh(selector->btagCut);
+    massReconstructor_ = std::make_unique<MassReconstructor>(config.massReconstruction, selector->btagCut);
     if (tree == 0) {
 	std::cout <<"Tree not recognized" << endl;
     }
@@ -1243,201 +1243,48 @@ void makeNtuple::FillEvent(std::string year){
         _jetDeepB1 = _jetDeepB[1];
     }
 
-    // // // Calculate MET z
-     metZ.SetLepton(lepVector);
-    METVector.SetPtEtaPhiM(tree->MET_pt_,
-    			   0.,
-    			   tree->MET_phi_,
-    			   0.);
-     metZ.SetMET(METVector);
-    _WtransMass = TMath::Sqrt(2*lepVector.Pt()*tree->MET_pt_*( 1.0 - TMath::Cos( lepVector.DeltaPhi(METVector))));
-    double _met_px = METVector.Px();
-    double _met_py = METVector.Py();
-    topEvent.SetJetVector(jetVectors);
-    topEvent.SetFatJetVector(fatJetVectors);
-    topEvent.SetJetResVector(jetResolutionVectors);
-    topEvent.SetBtagVector(jetBtagVectors);
-    topEvent.SetLepton(lepVector);
-    topEvent.SetMET(METVector);
-    topEvent.SetPhotonVector(phoVectors);
-
-    if (tree->event_==eventNum){
-        cout << "------------------------------" << endl;
-        cout << "Event Reconstruction" << endl;
-        cout << "   nFatJet "<<_nFatJet << endl;
-        cout << "   nJet    "<<_nJet << endl;
-    }
-    if (_nFatJet==0){
-        topEvent.CalculateTstarGluGamma(5);
-        if (topEvent.GoodCombinationTstarGluGamma()){
-            bhad = jetVectors[topEvent.getBHad()];
-            blep = jetVectors[topEvent.getBLep()];
-            Wj1 = jetVectors[topEvent.getJ1()];
-            Wj2 = jetVectors[topEvent.getJ2()];
-            if (topEvent.getPhotonSide()){ //photon is on leptonic side
-                hadDecay = jetVectors[topEvent.getG()];
-                lepDecay = phoVectors[topEvent.getPho()];
-            }else{ //photon is on hadronic side
-                hadDecay = phoVectors[topEvent.getPho()];
-                lepDecay = jetVectors[topEvent.getG()];
-            }
-
-            METVector.SetXYZM(METVector.Px(), METVector.Py(), topEvent.getNuPz(), 0);
-            _chi2 = topEvent.getChi2_TstarGluGamma();
-            _M_jj  = ( Wj1 + Wj2 ).M();
-            _TopHad_mass = (bhad + Wj1 + Wj2).M();
-            _TopLep_mass = (blep + lepVector + METVector).M();
-            //Hadronic Tstar
-            TLorentzVector Reco_hadT = bhad + Wj1 + Wj2 + hadDecay;
-            _Reco_eta_hadT     = Reco_hadT.Eta();
-            _Reco_pt_hadT      = Reco_hadT.Pt();
-            _Reco_phi_hadT     = Reco_hadT.Phi();
-            _TopStarHad_mass   = Reco_hadT.M();
-            //Leptonic Tstar
-            TLorentzVector Reco_lepT = blep + lepVector + METVector + lepDecay;
-            _Reco_eta_lepT     = Reco_lepT.Eta();
-            _Reco_pt_lepT      = Reco_lepT.Pt();
-            _Reco_phi_lepT     = Reco_lepT.Phi();
-            _TopStarLep_mass   = Reco_lepT.M();
-            //Combined TT
-            _tgtg_mass      = (Reco_hadT + Reco_lepT).M();
-            _tgtg_mass_diff = Reco_hadT.M() -  Reco_lepT.M();
-            _TopStar_mass   = (_TopStarHad_mass + _TopStarLep_mass)/2.;
-
-            //DeltaR between photon and other particles
-            //hadronic side
-            _Reco_dr_pho_tstarHad     = phoVectors[topEvent.getPho()].DeltaR(Reco_hadT);
-            _Reco_dr_pho_tHad         = phoVectors[topEvent.getPho()].DeltaR(bhad + Wj1 + Wj2);
-            _Reco_dr_pho_bHad         = phoVectors[topEvent.getPho()].DeltaR(bhad);
-            _Reco_dr_pho_Wj1          = phoVectors[topEvent.getPho()].DeltaR(Wj1);
-            _Reco_dr_pho_Wj2          = phoVectors[topEvent.getPho()].DeltaR(Wj2);
-            //leptonic side
-            _Reco_dr_pho_tstarLep     = phoVectors[topEvent.getPho()].DeltaR(Reco_lepT);
-            _Reco_dr_pho_tLep         = phoVectors[topEvent.getPho()].DeltaR(blep + lepVector + METVector);
-            _Reco_dr_pho_gluon        = phoVectors[topEvent.getPho()].DeltaR(jetVectors[topEvent.getG()]);
-            _Reco_dr_pho_bLep         = phoVectors[topEvent.getPho()].DeltaR(blep);
-            _Reco_dr_pho_lep          = phoVectors[topEvent.getPho()].DeltaR(lepVector);
-            _Reco_dr_pho_nu           = phoVectors[topEvent.getPho()].DeltaR(METVector);
-            //DeltaR between gluon and other particles
-            _Reco_dr_gluon_tstarHad   = jetVectors[topEvent.getG()].DeltaR(Reco_hadT);
-            _Reco_dr_gluon_tHad       = jetVectors[topEvent.getG()].DeltaR(bhad + Wj1 + Wj2);
-            _Reco_dr_gluon_tstarLep   = jetVectors[topEvent.getG()].DeltaR(Reco_lepT);
-            _Reco_dr_gluon_tLep       = jetVectors[topEvent.getG()].DeltaR(blep + lepVector + METVector);
-            //DeltaR between t and t* 
-            _Reco_dr_tHad_tstarHad    = (bhad + Wj1 + Wj2).DeltaR(Reco_hadT);
-            _Reco_dr_tLep_tstarLep    = (blep + lepVector + METVector).DeltaR(Reco_lepT);
-            _Reco_dr_tstarHad_tstarLep= Reco_hadT.DeltaR(Reco_lepT);
-
-            if (tree->event_==eventNum){
-                cout << "  Resolved Case " << endl;
-                cout << "    BHad: Idx=" << topEvent.getBHad() << " Pt=" << bhad.Pt() << endl;
-                cout << "    BLep: Idx=" << topEvent.getBLep() << " Pt=" << blep.Pt() << endl;
-                cout << "    Wj1: Idx=" << topEvent.getJ1() << " Pt=" << Wj1.Pt() << endl;
-                cout << "    Wj2: Idx=" << topEvent.getJ2() << " Pt=" << Wj2.Pt() << endl;
-                cout << "    Glu: Idx=" << topEvent.getG() << " Pt=" << jetVectors[topEvent.getG()].Pt() << endl;
-                if (topEvent.getPhotonSide()){
-                    cout << "    Photon on leptonic decay side" << endl;
-                } else {
-                    cout << "    Photon on hadronic decay side" << endl;
-                }
-                cout << "    ----" << endl;
-                cout << "    chi2="<<_chi2 << endl;
-                cout << "    Tmass(Had)="<<_TopStarHad_mass << endl;
-                cout << "    Tmass(Lep)="<<_TopStarLep_mass << endl;
-                cout << "    Tmass  = "<<_TopStar_mass << endl;
-            }
-        }
-    } else {
-        topEvent.CalculateTstarGluGamma_Boosted(2);
-        if (topEvent.GoodCombinationTstarGluGamma()){
-            blep = jetVectors[topEvent.getBLep()];
-            topHad = fatJetVectors[topEvent.getTHad()];
-            //std::cout<<"jetHadFlvr_= "<<abs(tree->jetHadFlvr_[topEvent.getBLep()])<<std::endl;
-
-            if (topEvent.getPhotonSide()){ //photon is on leptonic side
-                hadDecay = jetVectors[topEvent.getG()];
-                lepDecay = phoVectors[topEvent.getPho()];
-            }else{ //photon is on hadronic side
-                hadDecay = phoVectors[topEvent.getPho()];
-                lepDecay = jetVectors[topEvent.getG()];
-            }
-
-            METVector.SetXYZM(METVector.Px(), METVector.Py(), topEvent.getNuPz(), 0);
-            _chi2 = topEvent.getChi2_TstarGluGamma();
-            _TopHad_mass = (topHad).M();
-            _TopLep_mass = (blep + lepVector + METVector).M();
-            //Hadronic Tstar
-            TLorentzVector Reco_hadT = topHad + hadDecay;
-            _Reco_eta_hadT     = Reco_hadT.Eta();
-            _Reco_pt_hadT      = Reco_hadT.Pt();
-            _Reco_phi_hadT     = Reco_hadT.Phi();
-            _TopStarHad_mass   = Reco_hadT.M();
-            //Leptonic Tstar
-            TLorentzVector Reco_lepT = blep + lepVector + METVector + lepDecay;
-            _Reco_eta_lepT     = Reco_lepT.Eta();
-            _Reco_pt_lepT      = Reco_lepT.Pt();
-            _Reco_phi_lepT     = Reco_lepT.Phi();
-            _TopStarLep_mass   = Reco_lepT.M();
-            //Combined TT
-            _tgtg_mass      = (Reco_hadT + Reco_lepT).M();
-            _tgtg_mass_diff = Reco_hadT.M() -  Reco_lepT.M();
-            _TopStar_mass   = (_TopStarHad_mass + _TopStarLep_mass)/2.;
-            _M_jj  = -9.0; //In the boosted category, we don't reconstruct W_had
-            //DeltaR between photon and other particles
-            //hadronic side
-            _Reco_dr_pho_tstarHad     = phoVectors[topEvent.getPho()].DeltaR(Reco_hadT);
-            _Reco_dr_pho_tHad         = phoVectors[topEvent.getPho()].DeltaR(bhad + Wj1 + Wj2);
-            _Reco_dr_pho_bHad         = -9.0; 
-            _Reco_dr_pho_Wj1          = -9.0;  
-            _Reco_dr_pho_Wj2          = -9.0; 
-            //leptonic side
-            _Reco_dr_pho_tstarLep     = phoVectors[topEvent.getPho()].DeltaR(Reco_lepT);
-            _Reco_dr_pho_tLep         = phoVectors[topEvent.getPho()].DeltaR(blep + lepVector + METVector);
-            _Reco_dr_pho_gluon        = phoVectors[topEvent.getPho()].DeltaR(jetVectors[topEvent.getG()]);
-            _Reco_dr_pho_bLep         = phoVectors[topEvent.getPho()].DeltaR(blep);
-            _Reco_dr_pho_lep          = phoVectors[topEvent.getPho()].DeltaR(lepVector);
-            _Reco_dr_pho_nu           = phoVectors[topEvent.getPho()].DeltaR(METVector);
-            //DeltaR between gluon and other particles
-            _Reco_dr_gluon_tstarHad   = jetVectors[topEvent.getG()].DeltaR(Reco_hadT);
-            _Reco_dr_gluon_tHad       = jetVectors[topEvent.getG()].DeltaR(topHad);
-            _Reco_dr_gluon_tstarLep   = jetVectors[topEvent.getG()].DeltaR(Reco_lepT);
-            _Reco_dr_gluon_tLep       = jetVectors[topEvent.getG()].DeltaR(blep + lepVector + METVector);
-            //DeltaR between t and t* 
-            _Reco_dr_tHad_tstarHad    = (topHad).DeltaR(Reco_hadT);
-            _Reco_dr_tLep_tstarLep    = (blep + lepVector + METVector).DeltaR(Reco_lepT);
-            _Reco_dr_tstarHad_tstarLep= Reco_hadT.DeltaR(Reco_lepT);
-
-            if (tree->event_==eventNum){
-                cout << "  Resolved Case " << endl;
-                cout << "    BLep: Idx=" << topEvent.getBLep() << " Pt=" << blep.Pt() << endl;
-                cout << "    THad: Idx=" << topEvent.getTHad() << " Pt=" << topHad.Pt() << endl;
-                cout << "    Glu: Idx=" << topEvent.getG() << " Pt=" << jetVectors[topEvent.getG()].Pt() << endl;
-                if (topEvent.getPhotonSide()){
-                    cout << "    Photon on leptonic decay side" << endl;
-                } else {
-                    cout << "    Photon on hadronic decay side" << endl;
-                }
-                cout << "    ----" << endl;
-                cout << "    chi2="<<_chi2 << endl;
-                cout << "    Tmass(Had)="<<_TopStarHad_mass << endl;
-                cout << "    Tmass(Lep)="<<_TopStarLep_mass << endl;
-                cout << "    Tmass(Lep)="<<_TopStar_mass << endl;
-            }
-
-
-        }
-    }
-    _Reco_angle_lepton_met = lepVector.Angle(METVector.Vect()); 
-    if(phoVectors.size()>0){
-        _Reco_angle_pho_met = phoVectors.at(0).Angle(METVector.Vect()); 
-        _Reco_angle_pho_lepton = phoVectors.at(0).Angle(lepVector.Vect()); 
-    }
-    if(jetVectors.size()>0){
-        _Reco_angle_leadJet_met = jetVectors.at(0).Angle(METVector.Vect()); 
-    }
-    if(bjetVectors.size()>0){
-        _Reco_angle_leadBjet_met = bjetVectors.at(0).Angle(METVector.Vect()); 
-    }
+    const ReconstructionInput reconstructionInput{lepVector, tree->metBranches().view(),
+        jetVectors, fatJetVectors, phoVectors, bjetVectors, jetResolutionVectors, jetBtagVectors};
+    const auto reconstruction = massReconstructor_->reconstruct(reconstructionInput);
+    _chi2 = reconstruction.chi2;
+    _M_jj = reconstruction.dijetMass;
+    _TopHad_mass = reconstruction.hadronicTopMass;
+    _TopLep_mass = reconstruction.leptonicTopMass;
+    _TopStarHad_mass = reconstruction.hadronicTMass;
+    _TopStarLep_mass = reconstruction.leptonicTMass;
+    _TopStar_mass = reconstruction.averageTMass;
+    _tgtg_mass = reconstruction.pairMass;
+    _tgtg_mass_diff = reconstruction.pairMassDifference;
+    _Reco_eta_hadT = reconstruction.hadronicTEta;
+    _Reco_pt_hadT = reconstruction.hadronicTPt;
+    _Reco_phi_hadT = reconstruction.hadronicTPhi;
+    _Reco_eta_lepT = reconstruction.leptonicTEta;
+    _Reco_pt_lepT = reconstruction.leptonicTPt;
+    _Reco_phi_lepT = reconstruction.leptonicTPhi;
+    _Reco_dr_pho_tstarHad = reconstruction.photonToHadronicT;
+    _Reco_dr_pho_tHad = reconstruction.photonToHadronicTop;
+    _Reco_dr_pho_bHad = reconstruction.photonToHadronicB;
+    _Reco_dr_pho_Wj1 = reconstruction.photonToWJet1;
+    _Reco_dr_pho_Wj2 = reconstruction.photonToWJet2;
+    _Reco_dr_pho_tstarLep = reconstruction.photonToLeptonicT;
+    _Reco_dr_pho_tLep = reconstruction.photonToLeptonicTop;
+    _Reco_dr_pho_gluon = reconstruction.photonToGluon;
+    _Reco_dr_pho_bLep = reconstruction.photonToLeptonicB;
+    _Reco_dr_pho_lep = reconstruction.photonToLepton;
+    _Reco_dr_pho_nu = reconstruction.photonToNeutrino;
+    _Reco_dr_gluon_tstarHad = reconstruction.gluonToHadronicT;
+    _Reco_dr_gluon_tHad = reconstruction.gluonToHadronicTop;
+    _Reco_dr_gluon_tstarLep = reconstruction.gluonToLeptonicT;
+    _Reco_dr_gluon_tLep = reconstruction.gluonToLeptonicTop;
+    _Reco_dr_tHad_tstarHad = reconstruction.hadronicTopToT;
+    _Reco_dr_tLep_tstarLep = reconstruction.leptonicTopToT;
+    _Reco_dr_tstarHad_tstarLep = reconstruction.hadronicTToLeptonicT;
+    _Reco_angle_lepton_met = reconstruction.angleLeptonMET;
+    _Reco_angle_pho_lepton = reconstruction.anglePhotonLepton;
+    _Reco_angle_pho_met = reconstruction.anglePhotonMET;
+    _Reco_angle_leadJet_met = reconstruction.angleLeadingJetMET;
+    _Reco_angle_leadBjet_met = reconstruction.angleLeadingBJetMET;
+    _WtransMass = reconstruction.wTransverseMass;
     ljetVectors.clear();
     bjetVectors.clear();
     ljetResVectors.clear();

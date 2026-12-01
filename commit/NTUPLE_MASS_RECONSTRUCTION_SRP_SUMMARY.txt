@@ -1,0 +1,20 @@
+Mass reconstruction Ntuple component
+
+- Extract MassReconstructor with named inputs/results and assignments.
+  Keep ROOT output filling in makeNtuple and preserve its schema/types.
+- Load masses, fixed resolutions, jet limits and solver options from JSON.
+  Retain the existing combinator and neutrino algorithms and operation order.
+- Preserve Float_t rounding, mass averaging, fit-failure sentinels, b-tag
+  priorities and strict chi2 tie handling. Check input alignment and bounds.
+- Remove reconstruction working objects from makeNtuple and compile the
+  existing helpers as objects with tracked header dependencies.
+- Record fixed safety issues and explicitly preserve the integer-pz,
+  common-muon-hypothesis and stale boosted-distance behaviors for the later
+  physics pass. Their correction is not part of this extraction.
+
+Focused validation compares frozen original code, including resolved/boosted
+assignments, failed fits, Float_t observable bits, solver roots and cross-event
+state. Full comparison uses the saved post-MET 2016Post cases. Artifacts stay local.
+All 11 cases match exactly, covering 977,608 processed skim entries with
+identical saved branches, schemas, counts and cutflows. Focused checks include
+1,300 reconstruction and 72 solver cases, plus malformed input/configuration.

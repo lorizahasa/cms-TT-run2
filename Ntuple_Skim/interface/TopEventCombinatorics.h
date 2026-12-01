@@ -38,7 +38,13 @@ class TopEventCombinatorics{
     }
 	
     void SetMtop(double mTop_){ mTop = mTop_;}
-    void SetMW(double mW_){ mW = mW_;}
+    void SetMW(double mW_){ mW = mW_; metZ.SetWMass(mW_); }
+    void SetMassResolutions(double hadTop, double hadW, double lepTop, double heavyDifference) {
+        sigmaHadTop_ = hadTop; sigmaHadW_ = hadW; sigmaLepTop_ = lepTop; sigmaHeavyDifference_ = heavyDifference;
+    }
+    void SetNeutrinoOptions(const std::string& leptonType, int rootStrategy) {
+        metZ.SetLeptonType(leptonType); neutrinoRootStrategy_ = rootStrategy;
+    }
 
     void SetFatJetVector(std::vector<TLorentzVector> jets_){ ak8jets = jets_;}
     void SetJetVector(std::vector<TLorentzVector> jets_){ jets = jets_;}
@@ -96,6 +102,8 @@ class TopEventCombinatorics{
  private:
     double mTop;
     double mW;
+    double sigmaHadTop_ = 34.0, sigmaHadW_ = 24.0, sigmaLepTop_ = 30.0, sigmaHeavyDifference_ = 230.0;
+    int neutrinoRootStrategy_ = 0;
     double chi2_TT;
     double chi2_TstarGluGlu;
     double chi2_TstarGluGamma;

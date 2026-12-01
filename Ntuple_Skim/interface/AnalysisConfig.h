@@ -83,6 +83,12 @@ struct TopTagCorrectionConfig {
     double maxPt, highPtReplacement;
 };
 
+struct MassReconstructionConfig {
+    double topMass, wMass, sigmaHadronicTop, sigmaHadronicW, sigmaLeptonicTop, sigmaHeavyDifference;
+    int resolvedJetLimit, boostedJetLimit, neutrinoRootStrategy;
+    std::string neutrinoLeptonType;
+};
+
 struct BranchInput {
     std::string name;
     bool required;
@@ -114,6 +120,7 @@ struct AnalysisConfig {
     TopTagCorrectionConfig topTagCorrections;
     FatJetBranchConfig fatJetBranches;
     METBranchConfig metBranches;
+    MassReconstructionConfig massReconstruction;
     static AnalysisConfig load(const std::string& directory, const std::string& era);
 };
 

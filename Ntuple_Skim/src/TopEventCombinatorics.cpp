@@ -10,9 +10,9 @@ double TopEventCombinatorics::topChiSq(TLorentzVector j1, double sigma_j1,
 
     met.SetXYZM(met.Px(), met.Py(), nu_pz_hypo, 0);
 
-    double sigma2_tHad = 34.0*34.0;
-    double sigma2_WHad = 24.0*24.0;
-    double sigma2_tLep = 30.0*30.0;
+    double sigma2_tHad = sigmaHadTop_*sigmaHadTop_;
+    double sigma2_WHad = sigmaHadW_*sigmaHadW_;
+    double sigma2_tLep = sigmaLepTop_*sigmaLepTop_;
     // double sigma2_tHad = sigma_j1*sigma_j1 + sigma_j2*sigma_j2 + sigma_bh*sigma_bh;
     // double sigma2_WHad = sigma_j1*sigma_j1 + sigma_j2*sigma_j2;
     // double sigma2_tLep = sigma_bl*sigma_bl + METRes*METRes + leptonRes*leptonRes;
@@ -59,7 +59,7 @@ int TopEventCombinatorics::Calculate(){
 	}
     }
 
-    double _nu_pz_1 = metZ.Calculate();
+    double _nu_pz_1 = metZ.Calculate(neutrinoRootStrategy_);
     double _nu_pz_2 = metZ.getOther();
 
     nu_pz_List.push_back(_nu_pz_1);
@@ -117,10 +117,10 @@ double TopEventCombinatorics::tstarChiSq(TLorentzVector j1,
     met.SetXYZM(met.Px(), met.Py(), nu_pz_hypo, 0);
 
     //https://arxiv.org/pdf/1711.10949.pdf
-    double sigma2_tHad = 34.0*34.0;
-    double sigma2_WHad = 24.0*24.0;
-    double sigma2_tLep = 30.0*30.0;
-    double sigma2_tstar = 230.0*230.0;
+    double sigma2_tHad = sigmaHadTop_*sigmaHadTop_;
+    double sigma2_WHad = sigmaHadW_*sigmaHadW_;
+    double sigma2_tLep = sigmaLepTop_*sigmaLepTop_;
+    double sigma2_tstar = sigmaHeavyDifference_*sigmaHeavyDifference_;
 
     double chi2_tHad = pow( (bh + j1 + j2).M() - mTop,2)/sigma2_tHad;
     double chi2_WHad = pow( (j1 + j2).M() - mW,2)/sigma2_WHad;
@@ -140,10 +140,10 @@ double TopEventCombinatorics::tstarChiSq_boosted(TLorentzVector ak8j,
     met.SetXYZM(met.Px(), met.Py(), nu_pz_hypo, 0);
 
     //https://arxiv.org/pdf/1711.10949.pdf
-    double sigma2_tHad = 34.0*34.0;
-    double sigma2_WHad = 24.0*24.0;
-    double sigma2_tLep = 30.0*30.0;
-    double sigma2_tstar = 230.0*230.0;
+    double sigma2_tHad = sigmaHadTop_*sigmaHadTop_;
+    double sigma2_WHad = sigmaHadW_*sigmaHadW_;
+    double sigma2_tLep = sigmaLepTop_*sigmaLepTop_;
+    double sigma2_tstar = sigmaHeavyDifference_*sigmaHeavyDifference_;
 
     double chi2_tHad = pow( ak8j.M() - mTop,2)/sigma2_tHad;
     double chi2_tLep = pow( (bl + lepton + met).M() - mTop,2)/sigma2_tLep;
@@ -176,7 +176,7 @@ int TopEventCombinatorics::CalculateTstarGluGlu(int N){
         nBtags = 2;
     }
 
-    double _nu_pz_1 = metZ.Calculate();
+    double _nu_pz_1 = metZ.Calculate(neutrinoRootStrategy_);
     double _nu_pz_2 = metZ.getOther();
 
     nu_pz_List.push_back(_nu_pz_1);
@@ -264,7 +264,7 @@ int TopEventCombinatorics::CalculateTstarGluGamma(int N){
     }
     if (nTags>2) nTags=2;
 
-    double _nu_pz_1 = metZ.Calculate();
+    double _nu_pz_1 = metZ.Calculate(neutrinoRootStrategy_);
     double _nu_pz_2 = metZ.getOther();
 
     nu_pz_List.push_back(_nu_pz_1);
@@ -368,7 +368,7 @@ int TopEventCombinatorics::CalculateTstarGluGamma_Boosted(int N){
     }
     if (nTags>1) nTags=1;
 
-    double _nu_pz_1 = metZ.Calculate();
+    double _nu_pz_1 = metZ.Calculate(neutrinoRootStrategy_);
     double _nu_pz_2 = metZ.getOther();
 
     nu_pz_List.push_back(_nu_pz_1);

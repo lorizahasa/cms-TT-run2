@@ -268,6 +268,23 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
         if (result.topTagCorrections.highPtReplacement > result.topTagCorrections.maxPt)
             throw std::runtime_error("Top-tag replacement pT exceeds clamp threshold");
 
+        const auto reconstruction = read(base / "MassReconstruction.json");
+        keys(reconstruction, {"schema_version", "top_mass_GeV", "w_mass_GeV", "mass_resolutions_GeV",
+                              "resolved_jet_limit", "boosted_jet_limit", "neutrino_root_strategy", "neutrino_lepton_type"}, "MassReconstruction");
+        const auto& sigmas = reconstruction.at("mass_resolutions_GeV");
+        keys(sigmas, {"hadronic_top", "hadronic_w", "leptonic_top", "heavy_pair_difference"}, "reconstruction resolutions");
+        result.massReconstruction = {reconstruction.at("top_mass_GeV").get<double>(), reconstruction.at("w_mass_GeV").get<double>(),
+            sigmas.at("hadronic_top").get<double>(), sigmas.at("hadronic_w").get<double>(),
+            sigmas.at("leptonic_top").get<double>(), sigmas.at("heavy_pair_difference").get<double>(),
+            integer(reconstruction.at("resolved_jet_limit")), integer(reconstruction.at("boosted_jet_limit")),
+            integer(reconstruction.at("neutrino_root_strategy")), text(reconstruction.at("neutrino_lepton_type"))};
+        const auto& reco = result.massReconstruction;
+        for (double value : {reco.topMass, reco.wMass, reco.sigmaHadronicTop, reco.sigmaHadronicW, reco.sigmaLeptonicTop, reco.sigmaHeavyDifference})
+            positive(value, "mass reconstruction parameter");
+        if (reco.resolvedJetLimit < 5 || reco.boostedJetLimit < 2 || reco.neutrinoRootStrategy < 0 || reco.neutrinoRootStrategy > 3 ||
+            (reco.neutrinoLeptonType != "muon" && reco.neutrinoLeptonType != "electron" && reco.neutrinoLeptonType != "tau"))
+            throw std::runtime_error("Invalid reconstruction jet limit or neutrino option");
+
         const auto branches = read(base / "Branches.json");
         keys(branches, {"schema_version", "muon", "electron", "photon", "jet", "fatjet", "met"}, "Branches");
         const std::set<std::string> fields{"count", "charge", "pt", "eta", "phi", "mass",
