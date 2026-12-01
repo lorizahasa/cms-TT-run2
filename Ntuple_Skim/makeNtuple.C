@@ -260,13 +260,10 @@ makeNtuple::makeNtuple(int ac, char** av)
     selector->configureJetCorrections(*jetCorrector_);
     selector->configureFatJetSelection(config.fatJetSelection);
     selector->configureFatJetCorrections(*fatJetCorrector_);
-    evtPick = new EventPick("");
+    eventSelector_ = std::make_unique<EventSelector>(config.eventSelection,
+        dilepSel ? LeptonSelectionMode::Dilepton : LeptonSelectionMode::SingleLepton);
     selector->year = year;
-    evtPick->year = year;
     selector->printEvent = eventNum;
-    evtPick->printEvent = eventNum;
-    evtPick->nJetGe = 2;
-    evtPick->nBJetGe = 0;
 
     bool applyHemVeto=true; 
     selector->looseJetId = false;
@@ -361,12 +358,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     if (ttgamma_pos != std::string::npos){
 	isTTGamma = true;
     }
-    if(dilepSel)     {evtPick->nMuEq=2; evtPick->nEleEq=2;}
     std::cout << "Dilepton Sample :" << dilepSel << std::endl;
-    if (dilepSel){
-	evtPick->nJetGe = 2;
-	evtPick->nBJetGe = 0;
-    }
 
     if (runSystJES || runSystJER){
 	std::cout << "  Systematic Run : Dropping genMC variables from tree" << endl;
@@ -752,17 +744,23 @@ makeNtuple::makeNtuple(int ac, char** av)
             tree->MET_phi_ = correctedMET.phi;
         }
         selector->clearVectors();
-        evtPick->processEvent(tree, selector);
-        for (size_t cut = 0; cut < evtPick->cutFlowMu.size(); ++cut) {
+        selector->processObjects(tree);
+        const auto muons = tree->muonBranches().view();
+        const auto electrons = tree->electronBranches().view();
+        eventSelection_ = eventSelector_->select({
+            static_cast<bool>(tree->passTrigMuTable9_), static_cast<bool>(tree->passTrigEleTable9_),
+            tree->nGoodVtx_, tree->MET_pt_, muons, electrons, selector->muons, selector->electrons,
+            selector->muonsLoose.size(), selector->electronsLoose.size()});
+        for (size_t cut = 0; cut < eventSelection_.cutFlowMu.size(); ++cut) {
             const double bin = static_cast<double>(cut + 5);
-            if (evtPick->cutFlowMu[cut] || evtPick->cutFlowEle[cut]) {
+            if (eventSelection_.cutFlowMu[cut] || eventSelection_.cutFlowEle[cut]) {
                 hCutflow->Fill(bin);
             }
             if (makeChannelCutflow){
-                if (evtPick->cutFlowEle[cut]){
+                if (eventSelection_.cutFlowEle[cut]){
                     hCutflowEle->Fill(bin);
                 }
-                if (evtPick->cutFlowMu[cut]){
+                if (eventSelection_.cutFlowMu[cut]){
                     hCutflowMu->Fill(bin);
                 }
             }
@@ -770,13 +768,13 @@ makeNtuple::makeNtuple(int ac, char** av)
         if (tree->event_==eventNum){
         //if (debug){
             cout << "EventSelection:" << endl;
-            cout << "  PassPresel e " << evtPick->passPreselEle << endl;
-            cout << "  PassPresel mu" << evtPick->passPreselMu<< endl;
+            cout << "  PassPresel e " << eventSelection_.passPreselEle << endl;
+            cout << "  PassPresel mu" << eventSelection_.passPreselMu<< endl;
         }
         //--------------------------
         //Presel for loop
         //--------------------------
-        if ( evtPick->passPreselEle || evtPick->passPreselMu || saveAllEntries) {
+        if ( eventSelection_.passPreselEle || eventSelection_.passPreselMu || saveAllEntries) {
             InitVariables();
             FillEvent(year); 
             //--------------------------
@@ -803,7 +801,7 @@ makeNtuple::makeNtuple(int ac, char** av)
                     cout<<"Weight Btag_l up: "<<_btagWeight_1a_l_Up<<endl;}
                 if(_btagWeight_1a_l_Do < 0){
                     cout<<"Weight Btag_l down: "<<_btagWeight_1a_l_Do<<endl;}
-                if (evtPick->passPreselMu) {
+                if (eventSelection_.passPreselMu) {
                     const int muIndex = selector->muons.at(0);
                     const auto nominal = muCorrector_->evaluate(tree->muEta_[muIndex], tree->muPt_[muIndex], MuonVariation::Nominal);
                     const auto down = muCorrector_->evaluate(tree->muEta_[muIndex], tree->muPt_[muIndex], MuonVariation::Down);
@@ -821,7 +819,7 @@ makeNtuple::makeNtuple(int ac, char** av)
                     _muEffWeight_Trig_Do = down.trigger;
                     _muEffWeight_Trig_Up = up.trigger;
                 }
-                if (evtPick->passPreselEle) {
+                if (eventSelection_.passPreselEle) {
                     const int eleIndex = selector->electrons.at(0);
                     // Preserve the existing SC eta expression and SF product.
                     const double scEta = tree->eleEta_[eleIndex] + tree->eleDeltaEtaSC_[eleIndex];
@@ -1056,8 +1054,8 @@ void makeNtuple::FillEvent(std::string year){
     _DiphoMass = (phoVector1+phoVector2).M();
     }
 	
-    _passPresel_Ele  = evtPick->passPreselEle;
-    _passPresel_Mu   = evtPick->passPreselMu;
+    _passPresel_Ele  = eventSelection_.passPreselEle;
+    _passPresel_Mu   = eventSelection_.passPreselMu;
     int parentPID = -1;
     phoVectors.clear();
     if (tree->event_==eventNum) {

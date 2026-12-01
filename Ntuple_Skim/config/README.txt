@@ -17,6 +17,8 @@ TopTagCorrector.json contains the ParticleNet SF input, working point and clamp.
 MET pt/phi input names are in the met group of Branches.json.
 MassReconstruction.json contains masses, fixed resolutions, jet limits and
 the existing neutrino-solver options.
+EventSelector.json contains the MET threshold, loose-lepton veto limits and
+dilepton Z-mass window. Single-lepton/dilepton mode follows the existing CLI.
 Branches.json contains the required object names, grouped by object.
 C++ retains branch types, selection algorithms and correction calculations.
 Official correction inputs in weight/ are not copied into these JSON files.
@@ -180,3 +182,22 @@ https://indico.cern.ch/event/1146225/contributions/4835158/attachments/2429997/4
 Classes throw contextual errors. main catches them and returns failure.
 Other legacy error paths and the Condor workflow still need their own updates.
 Use fixed_bug.txt for behavior-changing fixes and their measured effects.
+
+EventSelector evaluates channel preselection from already selected objects;
+it neither runs object selection nor reads ROOT branches or fills histograms.
+Each call returns fresh channel flags and four cumulative cutflow decisions:
+Table 9 trigger OR plus nonzero good-PV count, exact tight-lepton multiplicity
+(including the same-flavor charge/Z-window test in dilepton mode), the extra
+loose/opposite-flavor lepton veto, and MET >= 20 GeV. Single-lepton mode requires
+one tight lepton; dilepton mode requires two. Both modes retain the existing
+MET and veto tests. The coordinator still processes objects before trigger/PV
+selection, preserving jet smearing/RNG order, and owns histogram filling.
+
+Old EventPick nJet/nBJet/nPhoton/nLepton settings, year and title were unused;
+they are not carried forward as misleading configuration fields. No jet,
+b-tag or photon selection has been added at this preselection stage. Topology
+selections, HEM/overlap/lumi filtering, event weights and output schema remain
+in their existing layers pending later restructuring. Pair mass arithmetic,
+inclusive mass-window/MET boundaries and nonzero trigger/PV tests are unchanged.
+The legacy charge-product > 0 rejection is retained, rather than adding a new
+nonzero-charge requirement. Invalid dilepton indices now throw contextual errors.

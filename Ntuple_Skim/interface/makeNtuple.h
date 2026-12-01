@@ -19,7 +19,7 @@
 
 #include "TRandom3.h"
 #include "EventTree.h"
-#include "EventPick.h"
+#include "EventSelector.h"
 #include "Selector.h"
 
 #include "JetCorrector.h"
@@ -56,7 +56,8 @@ class makeNtuple {
  private :
 
     EventTree* tree;   
-    EventPick* evtPick;   
+    std::unique_ptr<EventSelector> eventSelector_;
+    EventSelectionResult eventSelection_;
     Selector* selector;   
 	
     bool isMC;

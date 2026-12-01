@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "min_met_GeV": 20.0,
+  "max_loose_muons": 0,
+  "max_loose_electrons": 0,
+  "dilepton_z_mass_GeV": 91.1876,
+  "dilepton_mass_window_GeV": 10.0
+}

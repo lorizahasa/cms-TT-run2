@@ -89,6 +89,11 @@ struct MassReconstructionConfig {
     std::string neutrinoLeptonType;
 };
 
+struct EventSelectionConfig {
+    double minMET, dileptonZMass, dileptonMassWindow;
+    int maxLooseMuons, maxLooseElectrons;
+};
+
 struct BranchInput {
     std::string name;
     bool required;
@@ -121,6 +126,7 @@ struct AnalysisConfig {
     FatJetBranchConfig fatJetBranches;
     METBranchConfig metBranches;
     MassReconstructionConfig massReconstruction;
+    EventSelectionConfig eventSelection;
     static AnalysisConfig load(const std::string& directory, const std::string& era);
 };
 

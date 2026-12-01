@@ -380,3 +380,42 @@ OPEN-R03: boosted Reco_dr_pho_tHad still uses bhad + Wj1 + Wj2 from the last
 successful resolved assignment, rather than the current AK8 top. This state
 is isolated in three explicitly named legacy members and tested across event
 transitions. Resetting/replacing it would change outputs and is deferred.
+
+NT016 -- Event preselection result lifetime and pair input safety
+Previous behavior: EventPick mixed object processing and mutable selection
+flags. Its null-pointer error path could return the previous event's flags;
+dilepton kinematics used unchecked selected indices into the event arrays.
+Fix: EventSelector accepts already selected read-only inputs and returns a
+fresh result on each call. Dilepton indices and required payload pointers are
+checked before pair construction, with contextual exceptions on malformed
+input. No event is newly rejected for valid input and no new physics cut is
+introduced. Three malformed-pair cases and accepted-to-failed event transitions
+are checked locally; the old pointer-based API is no longer used.
+
+Event preselection/configuration extraction
+------------------------------------------
+Replace active EventPick with EventSelector. Object processing is now an
+explicit coordinator operation and retains its original position before
+trigger/PV checks, preserving RNG and correction order. ROOT histogram filling
+and output mapping remain in makeNtuple. MET, loose-lepton veto limits and the
+dilepton Z-window constants are loaded once from EventSelector.json.
+Single-lepton/dilepton mode follows the existing command-line choice. Exact
+multiplicity, charge-product rejection, pair-mass arithmetic, trigger/PV truth
+tests, veto counting and inclusive MET/mass-window boundaries are unchanged.
+Unused jet, b-tag, photon and total-lepton settings are removed, rather than
+activated as additional cuts. Detailed EventPick-only debug printing is removed;
+the coordinator's channel-decision and Selector diagnostics remain available.
+No HEM/overlap/lumi filter, downstream topology, event weight, reconstruction
+or ROOT schema change is included. Legacy archived EventPick files stay inactive.
+Focused comparison: 74,160 exact original selection cases in both modes,
+including veto settings, trigger/PV failures, MET boundaries, nonfinite MET,
+pair charges and Z-window cases. All four era configurations load correctly;
+11 malformed configurations are rejected before event input.
+Local records: local_runs/event_selection_srp_2016Post_20261201/.
+Final regression: all 11 saved post-reconstruction (14fc956) 2016Post cases
+match exactly over 977,608 processed skim entries. Input identities, selected
+counts, all ROOT branches/types, histograms and cumulative cutflows match in
+signal, ttbar, ttgamma, ZZ, both data streams and the signal JEC/JER variations.
+Current source/configuration/executable hashes match the frozen snapshot;
+see refactor/comparisons.json and final_verification.json. The production
+build is up to date and diff checks pass. Physics fixes remain deferred.

@@ -1,0 +1,21 @@
+Event preselection Ntuple component
+
+- Replace active EventPick with a stateless EventSelector returning named
+  channel flags and four cumulative cutflow decisions.
+- Keep object processing and ROOT histogram/output work in the coordinator.
+  Preserve object processing before trigger/PV selection and its RNG order.
+- Load MET, loose-lepton veto limits and dilepton Z-window settings from JSON.
+  Keep the existing single-lepton/dilepton command-line modes and cuts.
+- Remove inactive jet/b-tag/photon/total-lepton settings instead of adding cuts.
+  Check malformed dilepton indices/payloads and eliminate stale-result paths.
+- Leave HEM/overlap/lumi filtering, event weights, topology selection and all
+  physics prescriptions unchanged for subsequent restructuring/review.
+
+Focused validation compares the frozen original EventPick in 74,160 cases,
+covering both modes, cut boundaries and veto/trigger/PV/charge combinations.
+It also checks invalid pairs, fresh failure results, all four era configurations
+and 11 malformed configurations. Validation artifacts remain local.
+All 11 saved 2016Post cases match the prior reconstruction step exactly across
+977,608 processed skim entries: input identities, selected counts, ROOT schemas,
+histograms/cutflows and every saved scalar/vector branch. Source, configuration
+and executable hashes match the frozen comparison snapshot.

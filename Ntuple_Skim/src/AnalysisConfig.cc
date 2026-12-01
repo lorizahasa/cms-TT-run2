@@ -58,6 +58,18 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
     try {
         AnalysisConfig result;
         const auto base = std::filesystem::path(directory);
+        const auto event = read(base / "EventSelector.json");
+        keys(event, {"schema_version", "min_met_GeV", "max_loose_muons", "max_loose_electrons",
+                     "dilepton_z_mass_GeV", "dilepton_mass_window_GeV"}, "EventSelector");
+        result.eventSelection = {event.at("min_met_GeV").get<double>(),
+            event.at("dilepton_z_mass_GeV").get<double>(), event.at("dilepton_mass_window_GeV").get<double>(),
+            integer(event.at("max_loose_muons")), integer(event.at("max_loose_electrons"))};
+        const auto& preselection = result.eventSelection;
+        if (!std::isfinite(preselection.minMET) || preselection.minMET < 0 ||
+            preselection.maxLooseMuons < 0 || preselection.maxLooseElectrons < 0)
+            throw std::runtime_error("EventSelector: MET and loose-lepton limits must be nonnegative");
+        positive(preselection.dileptonZMass, "EventSelector dilepton_z_mass_GeV");
+        positive(preselection.dileptonMassWindow, "EventSelector dilepton_mass_window_GeV");
         const auto selection = read(base / "MuonSelector.json");
         keys(selection, {"schema_version", "prompt", "loose"}, "MuonSelector");
         const auto& p = selection.at("prompt");
