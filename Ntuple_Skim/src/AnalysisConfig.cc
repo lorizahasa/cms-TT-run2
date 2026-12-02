@@ -394,7 +394,7 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
             throw std::runtime_error("Invalid top pT weight coefficients/status bit");
 
         const auto branches = read(base / "Branches.json");
-        keys(branches, {"schema_version", "muon", "electron", "photon", "jet", "fatjet", "met"}, "Branches");
+        keys(branches, {"schema_version", "muon", "electron", "photon", "jet", "fatjet", "met", "event", "generator"}, "Branches");
         const std::set<std::string> fields{"count", "charge", "pt", "eta", "phi", "mass",
             "medium_id", "tight_id", "high_pt_id", "high_purity", "tk_iso_id",
             "pf_rel_iso", "tk_rel_iso", "is_pf", "is_global", "is_tracker", "dxy", "dz"};
@@ -461,6 +461,28 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
                 throw std::runtime_error("MET branches must be required and unique: " + field);
             result.metBranches.emplace(field, std::move(input));
         }
+        const std::set<std::string> eventFields{"run", "event", "luminosity_block", "good_vertices",
+            "muon_trigger_or", "electron_trigger_or", "rho", "pileup_count", "pileup_true",
+            "prefire_down", "prefire_nominal", "prefire_up"};
+        const std::set<std::string> generatorFields{"weight", "lhe_count", "lhe_pt", "lhe_pdg_id",
+            "particle_count", "particle_pt", "particle_eta", "particle_phi", "particle_mass", "particle_mother",
+            "particle_pdg_id", "particle_status", "particle_status_flags", "jet_count", "jet_pt", "jet_eta",
+            "jet_phi", "jet_mass", "ak8_count", "ak8_pt", "ak8_eta", "ak8_phi", "ak8_mass",
+            "scale_count", "scale_weights", "pdf_count", "pdf_weights", "shower_count", "shower_weights"};
+        const auto branchGroup = [&](const std::string& group, const std::set<std::string>& fields,
+                                     std::map<std::string, BranchInput>& output) {
+            keys(branches.at(group), fields, group + " branches");
+            for (const auto& field : fields) {
+                const auto& value = branches.at(group).at(field);
+                keys(value, {"name", "required"}, group + " branch " + field);
+                BranchInput input{text(value.at("name")), value.at("required").get<bool>()};
+                if (!input.required || !names.insert(input.name).second)
+                    throw std::runtime_error(group + " branches must be required and unique: " + field);
+                output.emplace(field, std::move(input));
+            }
+        };
+        branchGroup("event", eventFields, result.eventBranches);
+        branchGroup("generator", generatorFields, result.generatorBranches);
         return result;
     } catch (const std::exception& error) {
         throw std::runtime_error("Analysis configuration (" + era + ", " + directory + "): " + error.what());

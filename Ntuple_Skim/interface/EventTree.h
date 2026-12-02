@@ -15,6 +15,9 @@ class PhotonBranches;
 class JetBranches;
 class FatJetBranches;
 class METBranches;
+class EventBranches;
+class GeneratorBranches;
+struct GeneratorReadRequirements;
 
 using namespace std;
 const Int_t maxP = 600;
@@ -22,9 +25,7 @@ const Int_t maxP = 600;
 class EventTree{
  public:
     EventTree(int nFiles, bool xRootDAccess, string year, bool isData, char** fileNames,
-              const MuonBranchConfig& muonConfig, const ElectronBranchConfig& electronConfig,
-              const PhotonBranchConfig& photonConfig, const JetBranchConfig& jetConfig,
-              const FatJetBranchConfig& fatJetConfig, const METBranchConfig& metConfig);
+              const AnalysisConfig& config, GeneratorReadRequirements requirements);
     ~EventTree();
     Long64_t GetEntries();
     Int_t GetEntry(Long64_t entry);
@@ -34,6 +35,8 @@ class EventTree{
     const JetBranches& jetBranches() const;
     const FatJetBranches& fatJetBranches() const;
     const METBranches& metBranches() const;
+    const EventBranches& eventBranches() const;
+    const GeneratorBranches& generatorBranches() const;
     
     TChain* chain;
     
@@ -208,6 +211,8 @@ private:
     std::unique_ptr<JetBranches> jetBranches_;
     std::unique_ptr<FatJetBranches> fatJetBranches_;
     std::unique_ptr<METBranches> metBranches_;
+    std::unique_ptr<EventBranches> eventBranches_;
+    std::unique_ptr<GeneratorBranches> generatorBranches_;
     
 
 };

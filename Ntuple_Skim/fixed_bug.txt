@@ -499,3 +499,70 @@ jets have no separate HEM pT/ID threshold. This actual code behavior is retained
 OPEN-F02: generator ancestry traversal and fixed-array reads in the existing
 overlap/branch code still need bounds/cycle/pre-read checks. No new overlap
 definition, photon sample acceptance or generator-parent physics was applied.
+
+NT020 -- Event scalar schema and mode-specific input binding
+Previous behavior: event-level scalar bindings did not check missing branches,
+types or array shapes on each file transition. Prefire was requested even in
+data/2018, producing missing-branch warnings for data where it is not used.
+Fix: EventBranches validates exact scalar types/shapes and complete branch
+entries. PU is required only for MC, and prefire only for configured MC eras.
+Data and inactive prefire views have explicit inactive values. Missing inputs
+for an active calculation remain errors; no correction is silently invented.
+Run/event/lumi types, trigger ORs, PV values and stored output types are retained.
+
+NT021 -- Generator schema and count-before-payload protection
+Previous behavior: generator arrays were bound directly with no schema/count
+guards, and unused LHE arrays were requested even for samples lacking them.
+Fix: GeneratorBranches validates leaf types, exact array/counter relationships,
+single-leaf layout and entry completeness at file transitions. All seven
+enabled counts (LHE particles, GenPart, GenJet, GenJetAK8, LHE scale, PDF and
+PS weights) are read first and checked against the existing 400-slot buffers.
+Overflow fails the job before payload reads; zero and capacity counts are valid.
+MC theory inputs are required only when the existing weight classification
+uses them; LHE particles are needed only by the inclusive photon stitch.
+Data do not bind generator inputs. Old EventTree arrays retain storage/layout;
+no PS tail initialization or theory-weight physics change is included.
+
+NT022 -- Generator ancestry validity
+Previous behavior: unchecked mother indices/cycles could access invalid memory
+or hang the ancestry loops in overlap removal and photon classification.
+Fix: after payload reading, generator mothers are checked for -1 or valid
+indices and cycles are rejected with entry/file context. This does not require
+a mother to precede its child or impose any new parentage/status physics cut.
+Malformed ancestry aborts the job rather than silently rejecting an event.
+OPEN-F02's generator count/ancestry protections are now addressed here; checks
+of cross-object matching references remain separate work.
+
+NT023 -- EventTree read result/error handling
+Previous behavior: GetEntry ignored ROOT's read result and returned the total
+entry count through an Int_t return type, unrelated to the requested read.
+Fix: failed entry loads/payload reads throw; successful GetEntry returns ROOT's
+actual byte count. The producer does not use this return as an event weight
+or selection, so valid event content and counts are unchanged.
+
+Event/generator branch extraction and validation
+----------------------------------------------
+Add EventBranches and GeneratorBranches with input names in Branches.json,
+shared schema checks and read-only views. EventTree now coordinates readers
+instead of containing their branch lists. Production constructs the existing
+sample/era requirements before binding, retaining all weight and filter rules.
+The event loop uses typed event values and the generator reader's weight view;
+other legacy algorithms still access the same guarded storage during extraction.
+No AN, skim, CBA or MVA source changes are included.
+
+Local records: local_runs/event_branches_srp_2016Post_20261201/.
+Focused fixtures: eight valid reader modes/transitions and 40 rejected schema,
+count, ancestry or out-of-range read cases. All seven overflow cases preserve
+payload sentinels, demonstrating rejection before array reads. Fixtures cover
+empty/capacity collections, 64-bit event IDs, data without MC branches, 2018
+without prefire, inactive theory groups, repeated/backwards/file-transition
+reads, packed/multidimensional leaves and invalid mother indices/cycles.
+The deliberately retained fifth shower slot survives repeated/transition reads.
+All four era configurations load; 16 malformed branch configurations reject.
+Full regression: all 11 saved post-event-pipeline (9d78bad) 2016Post cases
+match exactly over 977,608 processed skim entries, including selected counts,
+all saved scalar/vector branches, ROOT schemas, histograms and cutflows.
+Input identities and current source/configuration/executable hashes match
+the frozen snapshot. No ROOT missing/incompatible branch warnings remain in
+these production comparison logs. See refactor/comparisons.json and
+final_verification.json. The build is current and diff checks pass.

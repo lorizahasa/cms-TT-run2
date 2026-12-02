@@ -145,20 +145,23 @@ makeNtuple::makeNtuple(int ac, char** av)
     cout << "HERE: "<<year<< endl;          
     const char* configDirectory = std::getenv("NTUPLE_CONFIG_DIR");
     const auto config = AnalysisConfig::load(configDirectory ? configDirectory : "config", year);
-    tree = new EventTree(nFiles, false, year, !isMC, fileList, config.muonBranches, config.electronBranches, config.photonBranches, config.jetBranches, config.fatJetBranches, config.metBranches);
     pos = sampleType.find("__");
     if (pos != std::string::npos){
 	systematicType = sampleType.substr(pos+2,sampleType.length());
 	sampleType = sampleType.substr(0,pos);
     }
     
+    eventWeighter_ = std::make_unique<EventWeighter>(config.eventWeights, sampleType, isMC);
+    eventFilter_ = std::make_unique<EventFilter>(config.eventFilter, sampleType, isMC);
+    const GeneratorReadRequirements generatorRequirements{eventFilter_->requiresLHEParticles(),
+        eventWeighter_->appliesGeneratorWeights(), eventWeighter_->appliesTopPtWeights()};
+    tree = new EventTree(nFiles, false, year, !isMC, fileList, config, generatorRequirements);
     sampleNormalizer_ = std::make_unique<SampleNormalizer>(config.sampleNormalization, sampleType, isMC);
     if (eventNum > -1) {
 	string cut = "event=="+eventStr;
 	cout << "Selecting only entries with " << cut << endl;
 	tree->chain = (TChain*) tree->chain->CopyTree(cut.c_str());
     }
-    eventWeighter_ = std::make_unique<EventWeighter>(config.eventWeights, sampleType, isMC);
 
     muCorrector_ = std::make_unique<MuonCorrector>(config.muonCorrections);
 
@@ -205,7 +208,6 @@ makeNtuple::makeNtuple(int ac, char** av)
     jetCorrector_ = std::make_unique<JetCorrector>(config.jetCorrections, jmeU);
     fatJetCorrector_ = std::make_unique<FatJetCorrector>(config.fatJetCorrections);
 
-    eventFilter_ = std::make_unique<EventFilter>(config.eventFilter, sampleType, isMC);
 
     topTagCorrector_ = std::make_unique<TopTagCorrector>(config.topTagCorrections);
 
@@ -392,6 +394,7 @@ makeNtuple::makeNtuple(int ac, char** av)
             startClock = std::chrono::high_resolution_clock::now();			
         }
         tree->GetEntry(entry);
+        const auto event = tree->eventBranches().view();
         
         //--------------------------
         //Apply overlap removal
@@ -432,7 +435,7 @@ makeNtuple::makeNtuple(int ac, char** av)
         //Apply lumi Mask 
         //--------------------------
         if(!isMC){
-            bool valLumi = eventFilter_->validLumi(tree->run_, tree->lumis_);
+            bool valLumi = eventFilter_->validLumi(event.run, event.luminosityBlock);
             if(!valLumi){
                 count_BadLumi++;
                 hCount->Fill(4);
@@ -460,8 +463,8 @@ makeNtuple::makeNtuple(int ac, char** av)
         const auto muons = tree->muonBranches().view();
         const auto electrons = tree->electronBranches().view();
         eventSelection_ = eventSelector_->select({
-            static_cast<bool>(tree->passTrigMuTable9_), static_cast<bool>(tree->passTrigEleTable9_),
-            tree->nGoodVtx_, tree->MET_pt_, muons, electrons, selector->muons, selector->electrons,
+            static_cast<bool>(event.muonTriggerOR), static_cast<bool>(event.electronTriggerOR),
+            event.goodVertices, tree->MET_pt_, muons, electrons, selector->muons, selector->electrons,
             selector->muonsLoose.size(), selector->electronsLoose.size()});
         for (size_t cut = 0; cut < eventSelection_.cutFlowMu.size(); ++cut) {
             const double bin = static_cast<double>(cut + 5);
@@ -493,7 +496,7 @@ makeNtuple::makeNtuple(int ac, char** av)
             //Apply MC weight
             //--------------------------
             if(isMC) {
-                const auto pileup = eventWeighter_->pileup(tree->nPUTrue_);
+                const auto pileup = eventWeighter_->pileup(event.trueInteractions);
                 _PUweight_Do = pileup.down;
                 _PUweight = pileup.nominal;
                 _PUweight_Up = pileup.up;
@@ -554,7 +557,7 @@ makeNtuple::makeNtuple(int ac, char** av)
                 }
                 //https://twiki.cern.ch/twiki/bin/viewauth/CMS/L1ECALPrefiringWeightRecipe
                 if (eventWeighter_->appliesPrefire()) {
-                    const auto prefire = eventWeighter_->prefire(tree->prefireDn_, tree->prefireNom_, tree->prefireUp_);
+                    const auto prefire = eventWeighter_->prefire(event.prefireDown, event.prefireNominal, event.prefireUp);
                     _prefireSF_Do = prefire.down;
                     _prefireSF = prefire.nominal;
                     _prefireSF_Up = prefire.up;
@@ -619,8 +622,8 @@ void makeNtuple::FillEvent(std::string year){
     _lumis           = tree->lumis_;
     _isData	         = !isMC;
     _nGoodVtx        = tree->nGoodVtx_;
-    if (isMC) _nPUTrue = tree->nPUTrue_;
-    const auto normalized = sampleNormalizer_->evaluate(isMC ? tree->genWeight_ : 1.f,
+    if (isMC) _nPUTrue = tree->eventBranches().view().trueInteractions;
+    const auto normalized = sampleNormalizer_->evaluate(tree->generatorBranches().weight(),
         _inHEMVeto, eventFilter_->hemMCFraction());
     _genWeight = normalized.generator;
     _evtWeight = normalized.event;
@@ -963,26 +966,7 @@ void makeNtuple::FillEvent(std::string year){
     ljetResVectors.clear();
     bjetResVectors.clear();
     
-    GeneratorWeightInput weightInput{};
-    if (isMC) weightInput.generatorWeight = tree->genWeight_;
-    if (eventWeighter_->appliesGeneratorWeights()) {
-        weightInput.scaleCount = tree->nLHEScaleWeight_;
-        weightInput.pdfCount = tree->nLHEPdfWeight_;
-        weightInput.showerCount = tree->nPSWeight_;
-        weightInput.scale = tree->LHEScaleWeight_;
-        weightInput.pdf = tree->LHEPdfWeight_;
-        weightInput.shower = tree->PSWeight_;
-        weightInput.scaleCapacity = std::size(tree->LHEScaleWeight_);
-        weightInput.pdfCapacity = std::size(tree->LHEPdfWeight_);
-        weightInput.showerCapacity = std::size(tree->PSWeight_);
-    }
-    if (eventWeighter_->appliesTopPtWeights()) {
-        weightInput.particleCount = tree->nGenPart_;
-        weightInput.particlePt = tree->GenPart_pt_;
-        weightInput.particlePdgId = tree->GenPart_pdgId_;
-        weightInput.particleStatusFlags = tree->GenPart_statusFlags_;
-        weightInput.particleCapacity = std::size(tree->GenPart_pt_);
-    }
+    const auto weightInput = tree->generatorBranches().weightInput();
     const auto weights = eventWeighter_->generator(weightInput);
     _TopPtWeight_Do = weights.topPt.down;
     _TopPtWeight = weights.topPt.nominal;

@@ -24,7 +24,7 @@ stitching, HEM boundaries/fraction and certification-file references per era.
 SampleNormalizer.json contains luminosities and the existing cross sections.
 EventWeighter.json contains pileup inputs, prefire applicability, top-pT
 coefficients/sample groups and the existing generator-weight exclusions.
-Branches.json contains the required object names, grouped by object.
+Branches.json contains input names grouped by object, event and generator.
 C++ retains branch types, selection algorithms and correction calculations.
 Official correction inputs in weight/ are not copied into these JSON files.
 
@@ -47,8 +47,8 @@ It reads nMuon before the payload to protect the existing fixed-size storage.
 Its read-only MuonView is passed to MuonSelector. EventTree still owns the old
 arrays as a transitional adapter. ElectronBranches follows the same pattern,
 checks the input-file schema and reads nElectron before any payload. It also
-rejects unexpected extra array dimensions. Generator-particle readers still
-use their legacy implementation.
+rejects unexpected extra array dimensions. Event/generator readers follow the
+same storage-adapter pattern, as described below.
 
 PhotonBranches uses the same count-before-payload and schema checks. The photon
 view exposes a null genPartIndex for data. EventTree retains the existing arrays;
@@ -251,7 +251,44 @@ rounding remain unchanged. The empty-PDF and fifth-shower-slot behaviors are
 explicitly preserved and logged under OPEN-W in fixed_bug.txt.
 
 Normalization and weight errors now have component/sample/file context and
-propagate to main's nonzero exit. Array-view checks protect calculations but
-do not replace the remaining generator branch reader's pre-read safeguards;
-that reader is a later restructuring step. ROOT schema and downstream usage
-of the separate stored weights have not been changed.
+propagate to main's nonzero exit. Calculation view checks and the generator
+reader's pre-read count guards protect their respective boundaries. ROOT schema
+and downstream usage of the separate stored weights have not been changed.
+
+EventBranches owns binding/schema checks for run/event/luminosity block,
+Table 9 trigger ORs, good-PV count, rho, pileup and prefire inputs. EventView
+returns typed values without owning event storage. PU is read only for MC;
+prefire is required only when enabled by EventWeighter's era configuration
+(2016Pre/2016Post/2017 MC). Data and 2018 expose inactive prefire as unity,
+without querying a missing branch. These values are not replacements for
+missing inputs in a mode where the correction is active: that is an error.
+
+GeneratorBranches owns MC generator weight, LHE particles, generator particles,
+AK4/AK8 generator jets and scale/PDF/shower inputs. EventTree retains the same
+fixed arrays, without a second payload copy. GeneratorParticleView and
+LHEParticleView expose read-only particle inputs; weightInput supplies the
+existing EventWeighter view. Data expose empty/null generator views and unity
+generator weight, without reading simulation branches.
+
+Particle and generator-jet groups remain MC inputs. LHE particles are required
+only for the inclusive-photon stitch. Theory arrays are required only for
+sample groups whose theory weights are enabled. Top-pT views follow the same
+existing sample classification. Disabled groups remain absent from the view;
+the reader does not invent a physics correction when a required group is missing.
+An unused MC branch may be absent without a ROOT missing-branch warning.
+
+BranchReaderChecks shares scalar/array schema validation between these two
+readers. It checks leaf type, a single exact scalar or counted-array shape,
+the expected counter and branch entry completeness at each file transition.
+All seven enabled generator counts are read and checked against the original
+400-slot capacities before any array payload. Empty collections and exactly
+400 entries remain valid; overflow aborts the job rather than dropping events.
+Mother indices must be -1 or refer to an existing particle, and ancestry must
+be acyclic. This is structural validation, with no status/parentage physics cut.
+EventTree now reports failed payload reads and returns ROOT's byte count from
+GetEntry, instead of the unrelated total number of tree entries.
+
+Legacy PSWeight[4] backing storage is deliberately not reset or synthesized
+when nPSWeight == 4. Its physics correction remains OPEN-W02. Cross-object
+matching-index checks and legacy photon classification/output organization
+remain later work; these readers do not change the corresponding algorithms.

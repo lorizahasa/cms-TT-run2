@@ -18,6 +18,7 @@ public:
     HEMDecision hem(const EventTree& event) const;
     bool validLumi(unsigned run, unsigned lumi) const;
     double hemMCFraction() const { return config_.hemMCFraction; }
+    bool requiresLHEParticles() const { return stitchInclusive_; }
 private:
     const EventFilterConfig config_;
     const bool isSimulation_, stitchInclusive_;

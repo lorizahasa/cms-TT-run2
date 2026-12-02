@@ -19,6 +19,8 @@
 
 #include "TRandom3.h"
 #include "EventTree.h"
+#include "EventBranches.h"
+#include "GeneratorBranches.h"
 #include "EventSelector.h"
 #include "EventFilter.h"
 #include "EventWeighter.h"

@@ -1,0 +1,22 @@
+Event and generator input readers
+
+- Extract EventBranches and GeneratorBranches; keep the same EventTree storage
+  and place input names in Branches.json. Expose typed read-only views.
+- Validate scalar/array types, counters, dimensions and branch completeness at
+  file transitions. Read every enabled generator count before array payloads.
+- Apply the existing data/MC, prefire-era, photon-stitch and theory-sample
+  requirements when binding. Missing active inputs fail with context; inactive
+  simulation inputs are not requested from data or unsupported sample groups.
+- Reject invalid/cyclic generator ancestry and failed reads. Make GetEntry
+  return ROOT's read byte count. Log fixes in fixed_bug.txt.
+- Preserve selection/correction formulas, output schema, random order and the
+  deferred PS backing-slot behavior. Keep other physics changes separate.
+
+Focused validation covers data/MC modes, empty/capacity arrays, schema and
+ancestry failures, file transitions, 64-bit event IDs and pre-read overflow
+guards. Four era configurations load and malformed configurations reject.
+Validation fixtures and output comparisons remain local.
+All 11 saved 2016Post cases match exactly over 977,608 processed skim entries:
+input identities, selected counts, schemas, scalar/vector branches, histograms
+and cutflows. Source/configuration/executable hashes match the frozen snapshot,
+and production comparison logs have no ROOT missing/incompatible branch errors.
