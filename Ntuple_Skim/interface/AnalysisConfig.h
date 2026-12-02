@@ -94,6 +94,35 @@ struct EventSelectionConfig {
     int maxLooseMuons, maxLooseElectrons;
 };
 
+enum class OverlapAlgorithm { All, ExcludeTopDecay };
+struct OverlapRuleConfig {
+    std::string name;
+    std::vector<std::string> exactSamples, containsTokens;
+    bool keepOverlap;
+    OverlapAlgorithm algorithm;
+    double minPhotonPt, maxAbsPhotonEta, minDR;
+};
+struct EventFilterConfig {
+    std::string lumiMask;
+    bool applyHEM;
+    unsigned firstHEMRun;
+    double minEta, maxEta, minPhi, maxPhi, minElectronPt, minPhotonPt, hemMCFraction;
+    std::vector<OverlapRuleConfig> overlapRules;
+    std::vector<std::string> inclusivePhotonSamples;
+    double stitchingMinPhotonPt;
+};
+struct SampleNormalizationConfig {
+    double luminosity;
+    std::map<std::string, double> crossSections;
+};
+struct EventWeightConfig {
+    std::string pileupFile, pileupCorrection;
+    bool applyPrefire;
+    std::vector<std::string> disableGeneratorTokens, topPtSampleTokens;
+    double topPtA, topPtB, minTopPt;
+    int lastCopyStatusBit;
+};
+
 struct BranchInput {
     std::string name;
     bool required;
@@ -127,6 +156,9 @@ struct AnalysisConfig {
     METBranchConfig metBranches;
     MassReconstructionConfig massReconstruction;
     EventSelectionConfig eventSelection;
+    EventFilterConfig eventFilter;
+    SampleNormalizationConfig sampleNormalization;
+    EventWeightConfig eventWeights;
     static AnalysisConfig load(const std::string& directory, const std::string& era);
 };
 

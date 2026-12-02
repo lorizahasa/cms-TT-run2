@@ -419,3 +419,83 @@ signal, ttbar, ttgamma, ZZ, both data streams and the signal JEC/JER variations.
 Current source/configuration/executable hashes match the frozen snapshot;
 see refactor/comparisons.json and final_verification.json. The production
 build is up to date and diff checks pass. Physics fixes remain deferred.
+
+NT017 -- Normalization failure exit status and resource ownership
+Previous behavior: unknown samples and unreadable/missing/invalid full-sample
+generator metadata printed errors and returned from the job constructor;
+main then returned success. Generator metadata files were managed manually.
+Fix: SampleNormalizer reports contextual exceptions, caught by main with a
+nonzero status, and owns opened TFiles through RAII. Repeated initialization
+and evaluation before initialization also fail explicitly. The same required
+count/sumw objects and numerical validity checks are retained; complete input
+lists, duplicate-file semantics, signed weights and Float_t rounding stay as
+before. Eight focused metadata/initialization failures are rejected, along
+with unknown-sample and uninitialized-evaluation checks in the weight tests.
+
+NT018 -- Event weight calculation input validation
+Previous behavior: generator/theory formulas assumed valid input pointers and
+counts; top-pT loops had no explicit view-boundary checks.
+Fix: EventWeighter checks nonempty payload pointers and supplied capacities
+before calculation, with extra capacity for the deliberately retained legacy
+PS reference slot. Five malformed views are rejected. This protects the
+calculation boundary; it does not fix the existing generator ROOT reader's
+pre-read capacity/mother-index validation, which remains a later step.
+Data/disabled sample groups do not read unused generator/prefire payloads.
+
+NT019 -- Certification-file validation and errors
+Previous behavior: the Boost reader could silently turn malformed lumi ranges
+into rejected events through its catch-all lookup path.
+Fix: EventFilter parses the same files once with nlohmann, validating unsigned
+run/lumi numbers and ordered two-endpoint intervals. Invalid files throw with
+file context at startup. Unknown runs still reject data and valid interval
+endpoints stay inclusive. Six malformed masks are rejected. The original
+reader and the new reader agree on 31,548 queries across all four periods.
+
+Event filtering, sample normalization and weight extraction
+--------------------------------------------------------
+EventFilter owns sample overlap rules, inclusive-photon stitching, HEM and
+certification decisions. makeNtuple retains cutflow/counter filling and the
+original stage order, including the overlap cutflow bin before stitching.
+Unchanged overlap functions are now compiled as dependency-tracked objects.
+SampleNormalizer owns full-sample ROOT metadata reading, cross sections,
+luminosities and separately rounded generator/event factors. EventWeighter
+owns PU/prefire and generator/top-pT/scale/PDF/shower factors. Correction inputs,
+sample rules and coefficients are loaded once from the three new JSON files.
+Object Selector no longer holds generator-weight sample flags. Historical
+ReaderLumiSF/ReaderLumiMask headers are no longer included by production.
+All 99 cross-section values match the original compiled table bit for bit in
+all four eras; no cross section, luminosity, nominal weight or correction
+prescription has been revised. Weights remain separate output branches.
+Detailed repetitive overlap/negative/PDF diagnostic printing is reduced;
+component errors and sample/normalization/counter reports remain available.
+
+Focused comparisons against frozen original formulas: 121,968 overlap cases,
+14,112 HEM cases, 1,056 photon-stitching cases, 31,548 lumi-mask queries,
+79,200 generator-weight cases, 704 pileup cases and 560 normalization cases.
+These cover all eras' settings, both data/MC modes, HEM/run/pT boundaries,
+signed sums and separate Float_t rounding, 9/44 scale layouts, empty/nonempty
+PDFs and shower backing-slot variants. Four valid era configurations load;
+24 malformed configurations and six malformed masks fail as expected.
+Local records: local_runs/event_pipeline_srp_2016Post_20261201/.
+Full 2016Post comparison: all 11 cases match exactly across 977,608 processed
+skim entries, with identical input identities, selected counts, ROOT schemas,
+histograms, cutflows and all saved scalar/vector branch fingerprints. This
+validates output preservation, not the deferred physics prescriptions below.
+
+Preserved event-weight/filter findings -- NOT fixed in this extraction
+--------------------------------------------------------------------
+OPEN-W01: the PDF formula still produces NaN when fewer than two LHE PDF
+weights are available in an enabled sample. The empty-vector arithmetic is
+preserved rather than silently replacing these results by unity.
+OPEN-W02: for nPSWeight == 4, the legacy algorithm divides by PSWeight[4],
+outside the logical payload but inside its 400-slot backing array. That slot
+can be stale/uninitialized. The same backing value is retained for comparison;
+it must be corrected and reevaluated in the later physics/branch-reader pass.
+OPEN-W03: top-pT nominal/down remain unity while up is the squared exponential
+factor. Existing substring exclusions (including Signal_M but not the current
+SignalSpin names) and scale-weight layouts are retained for the physics review.
+OPEN-F01: HEM uses raw input collections, not the final selected objects;
+jets have no separate HEM pT/ID threshold. This actual code behavior is retained.
+OPEN-F02: generator ancestry traversal and fixed-array reads in the existing
+overlap/branch code still need bounds/cycle/pre-read checks. No new overlap
+definition, photon sample acceptance or generator-parent physics was applied.

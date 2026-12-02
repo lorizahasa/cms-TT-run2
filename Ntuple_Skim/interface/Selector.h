@@ -75,8 +75,6 @@ public:
     bool looseJetId;
     bool qcdSelect;
     bool isSignal;
-    bool isQCD;
-    bool sampForTopPt;
     bool skipAk4Ak8Dr;
 
     std::string year;

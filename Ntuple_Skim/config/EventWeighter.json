@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "eras": {
+    "2016Pre": {
+      "pileup_file": "weight/LUM/2016preVFP_UL/puWeights.json",
+      "pileup_correction": "Collisions16_UltraLegacy_goldenJSON",
+      "apply_prefire": true
+    },
+    "2016Post": {
+      "pileup_file": "weight/LUM/2016postVFP_UL/puWeights.json",
+      "pileup_correction": "Collisions16_UltraLegacy_goldenJSON",
+      "apply_prefire": true
+    },
+    "2017": {
+      "pileup_file": "weight/LUM/2017_UL/puWeights.json",
+      "pileup_correction": "Collisions17_UltraLegacy_goldenJSON",
+      "apply_prefire": true
+    },
+    "2018": {
+      "pileup_file": "weight/LUM/2018_UL/puWeights.json",
+      "pileup_correction": "Collisions18_UltraLegacy_goldenJSON",
+      "apply_prefire": false
+    }
+  },
+  "disable_generator_weight_tokens": [
+    "QCD",
+    "WW",
+    "WZ",
+    "ZZ",
+    "Signal_M",
+    "TTGamma_Hadronic_Pt200"
+  ],
+  "top_pt": {
+    "sample_tokens": [
+      "TTGamma",
+      "TTbar",
+      "Signal"
+    ],
+    "coefficient_a": 0.0615,
+    "coefficient_b_per_GeV": -0.0005,
+    "min_pt_GeV": 0.001,
+    "last_copy_status_bit": 13
+  }
+}

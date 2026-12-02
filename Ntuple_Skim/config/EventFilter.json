@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "eras": {
+    "2016Pre": {
+      "lumi_mask": "weight/LumiJSON/Cert_271036-284044_13TeV_Legacy2016_Collisions16_JSON.txt",
+      "apply_hem": false
+    },
+    "2016Post": {
+      "lumi_mask": "weight/LumiJSON/Cert_271036-284044_13TeV_Legacy2016_Collisions16_JSON.txt",
+      "apply_hem": false
+    },
+    "2017": {
+      "lumi_mask": "weight/LumiJSON/Cert_294927-306462_13TeV_UL2017_Collisions17_GoldenJSON.txt",
+      "apply_hem": false
+    },
+    "2018": {
+      "lumi_mask": "weight/LumiJSON/Cert_314472-325175_13TeV_Legacy2018_Collisions18_JSON.txt",
+      "apply_hem": true
+    }
+  },
+  "hem": {
+    "first_affected_run": 319077,
+    "min_eta": -3.0,
+    "max_eta": -1.3,
+    "min_phi": -1.57,
+    "max_phi": -0.87,
+    "min_electron_pt_GeV": 15.0,
+    "min_photon_pt_GeV": 15.0,
+    "mc_retained_fraction": 0.3518
+  },
+  "overlap_rules": [
+    {
+      "name": "ttgamma",
+      "exact_samples": [],
+      "contains_tokens": [
+        "TTGamma"
+      ],
+      "keep_overlap": true,
+      "algorithm": "all",
+      "min_photon_pt_GeV": 10.0,
+      "max_abs_photon_eta": 5.0,
+      "min_delta_r": 0.1
+    },
+    {
+      "name": "ttbar",
+      "exact_samples": [],
+      "contains_tokens": [
+        "TTbarPowheg"
+      ],
+      "keep_overlap": false,
+      "algorithm": "all",
+      "min_photon_pt_GeV": 10.0,
+      "max_abs_photon_eta": 5.0,
+      "min_delta_r": 0.1
+    },
+    {
+      "name": "wjets",
+      "exact_samples": [
+        "W1Jets",
+        "W2Jets",
+        "W3Jets",
+        "W4Jets"
+      ],
+      "contains_tokens": [],
+      "keep_overlap": false,
+      "algorithm": "all",
+      "min_photon_pt_GeV": 15.0,
+      "max_abs_photon_eta": 2.6,
+      "min_delta_r": 0.05
+    },
+    {
+      "name": "wgamma",
+      "exact_samples": [],
+      "contains_tokens": [
+        "WGamma"
+      ],
+      "keep_overlap": true,
+      "algorithm": "all",
+      "min_photon_pt_GeV": 15.0,
+      "max_abs_photon_eta": 2.6,
+      "min_delta_r": 0.05
+    },
+    {
+      "name": "dy",
+      "exact_samples": [
+        "DYJetsM10to50",
+        "DYJetsM50",
+        "DYJetsM10to50_MLM",
+        "DYJetsM50_MLM"
+      ],
+      "contains_tokens": [],
+      "keep_overlap": false,
+      "algorithm": "all",
+      "min_photon_pt_GeV": 15.0,
+      "max_abs_photon_eta": 2.6,
+      "min_delta_r": 0.05
+    },
+    {
+      "name": "zgamma",
+      "exact_samples": [],
+      "contains_tokens": [
+        "ZGamma"
+      ],
+      "keep_overlap": true,
+      "algorithm": "all",
+      "min_photon_pt_GeV": 15.0,
+      "max_abs_photon_eta": 2.6,
+      "min_delta_r": 0.05
+    },
+    {
+      "name": "single_t",
+      "exact_samples": [
+        "ST_t_channel",
+        "ST_tbar_channel"
+      ],
+      "contains_tokens": [],
+      "keep_overlap": false,
+      "algorithm": "exclude_top_decay",
+      "min_photon_pt_GeV": 10.0,
+      "max_abs_photon_eta": 2.6,
+      "min_delta_r": 0.05
+    },
+    {
+      "name": "tgamma",
+      "exact_samples": [],
+      "contains_tokens": [
+        "TGJets"
+      ],
+      "keep_overlap": true,
+      "algorithm": "exclude_top_decay",
+      "min_photon_pt_GeV": 10.0,
+      "max_abs_photon_eta": 2.6,
+      "min_delta_r": 0.05
+    },
+    {
+      "name": "gammajets",
+      "exact_samples": [],
+      "contains_tokens": [
+        "GJets"
+      ],
+      "keep_overlap": true,
+      "algorithm": "all",
+      "min_photon_pt_GeV": 25.0,
+      "max_abs_photon_eta": 2.5,
+      "min_delta_r": 0.4
+    },
+    {
+      "name": "qcd",
+      "exact_samples": [],
+      "contains_tokens": [
+        "QCD",
+        "bcToE"
+      ],
+      "keep_overlap": false,
+      "algorithm": "all",
+      "min_photon_pt_GeV": 25.0,
+      "max_abs_photon_eta": 2.5,
+      "min_delta_r": 0.4
+    }
+  ],
+  "inclusive_photon_stitching": {
+    "exact_samples": [
+      "TTGamma_SingleLept",
+      "TTGamma_Dilepton",
+      "TTGamma_Hadronic"
+    ],
+    "remove_lhe_photon_at_or_above_GeV": 100.0
+  }
+}

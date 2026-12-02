@@ -152,39 +152,13 @@ makeNtuple::makeNtuple(int ac, char** av)
 	sampleType = sampleType.substr(0,pos);
     }
     
-    initCrossSections();
-    if (isMC && crossSections.find(sampleType) == crossSections.end()) {
-	if (sampleType.find("Test") == std::string::npos){
-	    cout << "This is not an allowed sample, please specify one from this list (or add to this list in the code):" << endl;
-	    for (auto const& pair: crossSections) {
-		cout << "    " << pair.first << endl;
-	    }
-	    return;
-	}
-    }
-    
+    sampleNormalizer_ = std::make_unique<SampleNormalizer>(config.sampleNormalization, sampleType, isMC);
     if (eventNum > -1) {
 	string cut = "event=="+eventStr;
 	cout << "Selecting only entries with " << cut << endl;
 	tree->chain = (TChain*) tree->chain->CopyTree(cut.c_str());
     }
-    //--------------------------
-    //Pileup SFs
-    //--------------------------
-    //https://gitlab.cern.ch/cms-nanoAOD/jsonpog-integration/-/tree/master/POG/LUM
-    //https://github.com/cms-nanoAOD/nanoAOD-tools/tree/master/python/postprocessing/data/pileup
-    std::map<std::string, string> puJ;
-    puJ["2016Pre"]     = "weight/LUM/2016preVFP_UL";
-    puJ["2016Post"]    = "weight/LUM/2016postVFP_UL";
-    puJ["2017"]        = "weight/LUM/2017_UL";
-    puJ["2018"]        = "weight/LUM/2018_UL";
-    auto puFF  = correction::CorrectionSet::from_file(puJ[year]+"/puWeights.json");
-    std::map<std::string, string> puN;
-    puN["2016Pre"]     = "Collisions16_UltraLegacy_goldenJSON";
-    puN["2016Post"]    = "Collisions16_UltraLegacy_goldenJSON"; 
-    puN["2017"]        = "Collisions17_UltraLegacy_goldenJSON"; 
-    puN["2018"]        = "Collisions18_UltraLegacy_goldenJSON";
-    auto puRef         = puFF->at(puN[year]);
+    eventWeighter_ = std::make_unique<EventWeighter>(config.eventWeights, sampleType, isMC);
 
     muCorrector_ = std::make_unique<MuonCorrector>(config.muonCorrections);
 
@@ -231,24 +205,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     jetCorrector_ = std::make_unique<JetCorrector>(config.jetCorrections, jmeU);
     fatJetCorrector_ = std::make_unique<FatJetCorrector>(config.fatJetCorrections);
 
-    //--------------------------
-    //Luminosity
-    //--------------------------
-    //https://twiki.cern.ch/twiki/bin/view/CMS/PdmVRun2LegacyAnalysis
-    //https://twiki.cern.ch/twiki/bin/view/CMS/LumiRecommendationsRun2
-    std::map<std::string, double> lumiValues;
-    lumiValues["2016Pre"]       = 19.52 *1000; 
-    lumiValues["2016Post"]      = 16.81 *1000; 
-    lumiValues["2017"]          = 41.48 *1000; 
-    lumiValues["2018"]          = 59.83 *1000; 
-   
-    std::map<std::string, string> lumiJSON;
-    string comJSON = "weight/LumiJSON/";
-    lumiJSON["2016Pre"]     = comJSON+"Cert_271036-284044_13TeV_Legacy2016_Collisions16_JSON.txt";
-    lumiJSON["2016Post"]    = comJSON+"Cert_271036-284044_13TeV_Legacy2016_Collisions16_JSON.txt";
-    lumiJSON["2017"]        = comJSON+"Cert_294927-306462_13TeV_UL2017_Collisions17_GoldenJSON.txt";
-    lumiJSON["2018"]        = comJSON+"Cert_314472-325175_13TeV_Legacy2018_Collisions18_JSON.txt";
-	lumiMask = new LumiMask(lumiJSON[year]);
+    eventFilter_ = std::make_unique<EventFilter>(config.eventFilter, sampleType, isMC);
 
     topTagCorrector_ = std::make_unique<TopTagCorrector>(config.topTagCorrections);
 
@@ -265,98 +222,18 @@ makeNtuple::makeNtuple(int ac, char** av)
     selector->year = year;
     selector->printEvent = eventNum;
 
-    bool applyHemVeto=true; 
     selector->looseJetId = false;
     const bool isSignalSample = sampleType.find("Signal") != std::string::npos;
     const bool makeChannelCutflow = isSignalSample && semilepSel;
     if (isSignalSample){
 	selector->isSignal = true;
     }
-    //FIXME//Use different UL samples for these
-    bool isE0 = sampleType.find("QCD")!= std::string::npos;//nan in PDF
-    bool isE1 = sampleType.find("WW") != std::string::npos;//nan in PDF
-    bool isE2 = sampleType.find("WZ") != std::string::npos;//nan in PDF
-    bool isE3 = sampleType.find("ZZ") != std::string::npos;//nan in PDF
-    bool isE4 = sampleType.find("Signal_M") != std::string::npos;//ISR, FSR too large
-    bool isE5 = sampleType.find("TTGamma_Hadronic_Pt200") != std::string::npos;//ISR, FSR too large
-    selector->isQCD = isE0 || isE1 || isE2 || isE3 || isE4 || isE5; 
-
     selector->systVariation = systVar;
-    // AK4 b-tag threshold is configured with the jet selection.
-    //top pt Reweighting is applied only for ttgamma, ttbar and signal samples
-    selector->sampForTopPt = checkStr(sampleType, "TTGamma") || 
-        checkStr(sampleType, "TTbar") ||
-        checkStr(sampleType, "Signal");
     cout<<"HERE-3"<<endl;
     btagCorrector_ = std::make_unique<BTagCorrector>(config.btagCorrections, sampleType);
     massReconstructor_ = std::make_unique<MassReconstructor>(config.massReconstruction, selector->btagCut);
     if (tree == 0) {
 	std::cout <<"Tree not recognized" << endl;
-    }
-    bool doOverlapInvert_TTG = false;
-    bool doOverlapRemoval_TT = false;
-    bool doOverlapInvert_WG = false;	
-    bool doOverlapRemoval_W = false;	
-    bool doOverlapInvert_ZG = false;	
-    bool doOverlapRemoval_Z = false;	
-    bool doOverlapInvert_TG = false;	
-    bool doOverlapRemoval_Tchannel = false;	
-    bool doOverlapRemoval_QCD = false;	
-    bool doOverlapInvert_GJ = false;	
-    
-    bool invertOverlap = false;
-    bool skipOverlap = false;
-    bool lowPtTTGamma = false;
-    if (sampleType.find("TTGamma")!= std::string::npos) {
-        doOverlapInvert_TTG = true;
-        if (sampleType=="TTGamma_SingleLept" || sampleType=="TTGamma_Dilepton" || sampleType=="TTGamma_Hadronic" ){
-            lowPtTTGamma = true;
-            cout << "Inclusive TTGamma sample, will remove high Pt photon events" << endl;
-        }
-    }    
-    if (sampleType.find("TTbarPowheg")!= std::string::npos) {
-	doOverlapRemoval_TT = true;
-    }
-    if( sampleType == "W1Jets" || sampleType == "W2Jets" ||  sampleType == "W3Jets" || sampleType == "W4Jets"){
-	doOverlapRemoval_W = true;
-    }
-    if (sampleType.find("WGamma")!= std::string::npos) {
-	doOverlapInvert_WG = true;
-    }    
-    if (sampleType=="DYJetsM10to50" || sampleType=="DYJetsM50" || sampleType=="DYJetsM10to50_MLM" || sampleType=="DYJetsM50_MLM"){
-	doOverlapRemoval_Z = true;
-    }
-    if (sampleType.find("ZGamma")!= std::string::npos) {
-	doOverlapInvert_ZG = true;
-    }    
-    
-    if( sampleType == "ST_t_channel" || sampleType == "ST_tbar_channel") {
-	doOverlapRemoval_Tchannel = true;
-    }
-    if (sampleType.find("TGJets")!= std::string::npos) {
-	doOverlapInvert_TG = true;
-    }    
-    if (sampleType.find("GJets")!= std::string::npos) {
-	doOverlapInvert_GJ = true;
-    }    
-    if ((sampleType.find("QCD")!= std::string::npos) ||(sampleType.find("bcToE")!= std::string::npos) ) {
-	doOverlapRemoval_QCD = true;
-    }    
-    
-
-    if(doOverlapRemoval_TT || doOverlapRemoval_W || doOverlapRemoval_Z || doOverlapRemoval_Tchannel || doOverlapRemoval_QCD) {
-	std::cout << "########## Will apply overlap removal ###########" << std::endl;
-    }
-    if(doOverlapInvert_TTG || doOverlapInvert_WG || doOverlapInvert_ZG || doOverlapInvert_TG || doOverlapInvert_GJ) {
-	std::cout << "##########   Will apply overlap inversion   ###########" << std::endl;
-	std::cout << "########## Keeping only events with overlap ###########" << std::endl;
-    }
-    
-
-    bool isTTGamma = false;
-    size_t ttgamma_pos = sampleType.find("TTGamma");
-    if (ttgamma_pos != std::string::npos){
-	isTTGamma = true;
     }
     std::cout << "Dilepton Sample :" << dilepSel << std::endl;
 
@@ -378,69 +255,15 @@ makeNtuple::makeNtuple(int ac, char** av)
     tree->GetEntry(0);
     std::cout << "isMC: " << isMC << endl;
 
-    //double nMC_total = 0.;
-    double genEventCountTotal = 1.0;
-    double genEventSumwTotal = 1.0;
-    _normGenEventSumw = 1.0;
-    char** fileNames = av+4;
-    const bool needsMCNormalization =
-        isMC && sampleType != "Test" && sampleType != "TestAll" &&
-        sampleType != "TestFull";
-
-    if (needsMCNormalization){
-        genEventCountTotal = 0.0;
-        genEventSumwTotal = 0.0;
-    // Deliberately use every skim file passed to the full sample, not
-        // only fileList for this split ntuple job. Every split ntuple job
-        // must use the same full-sample normalization denominator.
-        for (int fileI = 0; fileI < ac-4; ++fileI){
-            cout << fileNames[fileI] << endl;
-            TFile* inputFile = TFile::Open(fileNames[fileI], "READ");
-
-            if (!inputFile || inputFile->IsZombie()){
-                cerr << "ERROR: cannot open skim file while reading "
-                     << "genEventSumw: " << fileNames[fileI] << endl;
-                if (inputFile) delete inputFile;
-                return;
-            }
-
-            TH1* hGenEventSumw = dynamic_cast<TH1*>(
-                inputFile->Get("hGenEventSumw")
-            );
-            TH1* hGenEventCount = dynamic_cast<TH1*>(
-                inputFile->Get("hGenEventCount")
-            );
-            if (!hGenEventSumw || !hGenEventCount){
-                cerr << "ERROR: hGenEventSumw or hGenEventCount is missing from "
-                     << fileNames[fileI] << endl;
-                inputFile->Close();
-                delete inputFile;
-                return;
-            }
-
-            genEventCountTotal += hGenEventCount->GetBinContent(1);
-            genEventSumwTotal += hGenEventSumw->GetBinContent(1);
-            inputFile->Close();
-            delete inputFile;
-        }
-
-        if (!std::isfinite(genEventCountTotal) ||
-            !std::isfinite(genEventSumwTotal) ||
-            genEventCountTotal <= 0.0 ||
-            std::abs(genEventSumwTotal) < 1.0e-12){
-            cerr << "ERROR: invalid full-sample generator metadata: "
-                 << "genEventCount=" << genEventCountTotal
-                 << ", genEventSumw=" << genEventSumwTotal << endl;
-            return;
-        }
-
-        // Average nominal generator weight for the full sample.
-        _normGenEventSumw = genEventSumwTotal / genEventCountTotal;
-
+    std::vector<std::string> fullSampleFiles;
+    for (int fileI = 4; fileI < ac; ++fileI) fullSampleFiles.emplace_back(av[fileI]);
+    sampleNormalizer_->readMetadata(fullSampleFiles);
+    const auto& metadata = sampleNormalizer_->metadata();
+    if (isMC) {
         cout << std::setprecision(15)
-             << "Full-sample genEventCount = " << genEventCountTotal << endl
-             << "Full-sample genEventSumw  = " << genEventSumwTotal << endl
-             << "Average genWeight         = " << _normGenEventSumw << endl;
+             << "Full-sample genEventCount = " << metadata.genEventCount << endl
+             << "Full-sample genEventSumw  = " << metadata.genEventSumw << endl
+             << "Average genWeight         = " << metadata.averageGenWeight << endl;
     }
 
     // Create the output only after all required normalization metadata has
@@ -457,15 +280,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     outputTree->SetCacheSize(50*1024*1024);
     InitBranches();
 
-   // if (nMC_total==0){
-	//    nMC_total=1;
-   // }
-   // _lumiWeight = getEvtWeight(sampleType, lumiValues[year], nMC_total);
-    _lumiWeight = getEvtWeight(
-        sampleType,
-        lumiValues[year],
-        genEventCountTotal
-    );
+    _lumiWeight = sampleNormalizer_->luminosityWeight();
     if(_lumiWeight < 0){
         cout<< "Negative Lumi Weight: "<<_lumiWeight<<endl;}
     Long64_t nEntr = tree->GetEntries();
@@ -581,64 +396,7 @@ makeNtuple::makeNtuple(int ac, char** av)
         //--------------------------
         //Apply overlap removal
         //--------------------------
-        bool isOverlapRemove = false;
-        if( isMC && doOverlapInvert_TTG){
-            if (!overlapRemoval(tree, 10., 5., 0.1, tree->event_==eventNum)){
-                isOverlapRemove = true;
-            }
-        }
-        if( isMC && doOverlapRemoval_TT){
-            if (!invertOverlap){
-                if (overlapRemoval(tree, 10., 5., 0.1, tree->event_==eventNum)){
-                    isOverlapRemove = true;
-                }
-            } else {
-                if (!overlapRemoval(tree, 10., 5., 0.1, tree->event_==eventNum)){
-                    isOverlapRemove = true;
-                }
-            }
-        }
-
-        if( isMC && doOverlapRemoval_W){
-            if (overlapRemoval(tree, 15., 2.6, 0.05, tree->event_==eventNum)){
-                isOverlapRemove = true;
-            }
-        }
-        if( isMC && doOverlapInvert_WG){
-            if (!overlapRemoval(tree, 15., 2.6, 0.05, tree->event_==eventNum)){
-                isOverlapRemove = true;
-            }
-        }
-        if( isMC && doOverlapRemoval_Z){
-            if (overlapRemoval(tree, 15., 2.6, 0.05, tree->event_==eventNum)){
-                isOverlapRemove = true;
-            }
-        }
-        if( isMC && doOverlapInvert_ZG){
-            if (!overlapRemoval(tree, 15., 2.6, 0.05, tree->event_==eventNum)){
-                isOverlapRemove = true;
-            }
-        }
-        if( isMC && doOverlapRemoval_Tchannel){
-            if (overlapRemoval_2To3(tree, 10., 2.6, 0.05, tree->event_==eventNum)){
-                isOverlapRemove = true;
-            }
-        }
-        if( isMC && doOverlapInvert_TG){
-            if (!overlapRemoval_2To3(tree, 10., 2.6, 0.05, tree->event_==eventNum)){
-                isOverlapRemove = true;
-            }
-        }
-        if( isMC && doOverlapInvert_GJ){
-            if (!overlapRemoval(tree, 25., 2.5, 0.4, tree->event_==eventNum)){
-                isOverlapRemove = true;
-            }
-        }
-        if( isMC && doOverlapRemoval_QCD){
-            if (overlapRemoval(tree, 25., 2.5, 0.4, tree->event_==eventNum)){
-                isOverlapRemove = true;
-            }
-        }
+        const bool isOverlapRemove = eventFilter_->rejectOverlap(*tree, tree->event_==eventNum);
         if(isOverlapRemove){
             count_overlap++;
             hCount->Fill(2);
@@ -649,66 +407,20 @@ makeNtuple::makeNtuple(int ac, char** av)
             hCutflowEle->Fill(2);
             hCutflowMu->Fill(2);
         }
-        if( isMC && doOverlapInvert_TTG && lowPtTTGamma){
-            // Remove events with an LHE photon in the phase space covered by
-            // the high-pT samples to avoid double counting.
-            bool highPtPhoton = false;
-            for (int lheind = 0; lheind < tree->nLHEPart_; lheind++){
-                if (tree->LHEPart_pdgId_[lheind] == 22 &&
-                    tree->LHEPart_pt_[lheind] >= 100.){
-                    highPtPhoton = true;
-                    break;
-                }
-            }
-            if (highPtPhoton){
-                hCount->Fill(5);
-                continue;
-            }
+        if (eventFilter_->rejectHighPtPhoton(*tree)) {
+            hCount->Fill(5);
+            continue;
         }
 
         //--------------------------
         //Apply HEM veto
         //--------------------------
-        _inHEMVeto = false;
-        int nHEM_ele=0;
-        bool HEM_ele_Veto=false;
-        for(int eleInd = 0; eleInd < tree->nEle_; ++eleInd){
-            double eta = tree->eleEta_[eleInd];
-            double pt = tree->elePt_[eleInd];
-            double phi = tree->elePhi_[eleInd];
-            bool ele_HEM_pt_pass  = pt >= 15 ;
-            bool ele_HEM_eta_pass = eta > -3.0 && eta < -1.3 ;
-            bool ele_HEM_phi_pass = phi > -1.57 && phi < -0.87;
-            if ( ele_HEM_pt_pass &&  ele_HEM_eta_pass &&  ele_HEM_phi_pass) nHEM_ele++;
-        }
-        HEM_ele_Veto=(nHEM_ele>=1);
-        int nHEM_pho=0;
-        bool HEM_pho_Veto=false;
-        for(int phoInd = 0; phoInd < tree->nPho_; ++phoInd){
-            double et = tree->phoEt_[phoInd];
-            double eta = tree->phoEta_[phoInd];
-            double phi = tree->phoPhi_[phoInd];
-            bool pho_HEM_eta_pass =  eta > -3.0   && eta < -1.3 ;
-            bool pho_HEM_et_pass =  et >= 15;
-            bool pho_HEM_phi_pass = phi > -1.57  && phi < -0.87 ;
-            if (pho_HEM_eta_pass && pho_HEM_phi_pass && pho_HEM_et_pass) {nHEM_pho++ ;}
-        }
-        HEM_pho_Veto= (nHEM_pho>=1);
-        int nHEM_jet=0;
-        bool HEM_jet_Veto = false;
-        for( int i_jet = 0; i_jet < tree->nJet_; i_jet++){
-            double eta = tree->jetEta_[i_jet];
-            double phi = tree->jetPhi_[i_jet];
-            bool jet_HEM_eta_pass = eta > -3.0 && eta < -1.3;
-            bool jet_HEM_phi_pass = phi > -1.57 && phi < -0.87;
-            if(jet_HEM_eta_pass && jet_HEM_phi_pass) nHEM_jet++;
-        }
-        HEM_jet_Veto = (nHEM_jet >=1);
-        _inHEMVeto=(applyHemVeto && (HEM_pho_Veto || HEM_ele_Veto || HEM_jet_Veto) && year=="2018");
-        if(!isMC &&  tree->run_>=319077 && _inHEMVeto){ 
+        const auto hem = eventFilter_->hem(*tree);
+        _inHEMVeto = hem.affected;
+        if (hem.rejectData) {
             hCount->Fill(3);
             count_HEM++;
-            continue; 
+            continue;
         }
         hCutflow->Fill(3);
         if (makeChannelCutflow){
@@ -720,7 +432,7 @@ makeNtuple::makeNtuple(int ac, char** av)
         //Apply lumi Mask 
         //--------------------------
         if(!isMC){
-            bool valLumi = lumiMask->isValidLumi(tree->run_, tree->lumis_);
+            bool valLumi = eventFilter_->validLumi(tree->run_, tree->lumis_);
             if(!valLumi){
                 count_BadLumi++;
                 hCount->Fill(4);
@@ -781,10 +493,11 @@ makeNtuple::makeNtuple(int ac, char** av)
             //Apply MC weight
             //--------------------------
             if(isMC) {
-                _PUweight_Do    = puRef->evaluate({tree->nPUTrue_, "down"}); 
-                _PUweight       = puRef->evaluate({tree->nPUTrue_, "nominal"}); 
-                _PUweight_Up    = puRef->evaluate({tree->nPUTrue_, "up"}); 
-        
+                const auto pileup = eventWeighter_->pileup(tree->nPUTrue_);
+                _PUweight_Do = pileup.down;
+                _PUweight = pileup.nominal;
+                _PUweight_Up = pileup.up;
+
                 _btagWeight_1a      = btagCorrector_->evaluate(tree->jetBranches().view(), selector->jets, selector->btagCut, BTagVariation::Central);
                 _btagWeight_1a_b_Up = btagCorrector_->evaluate(tree->jetBranches().view(), selector->jets, selector->btagCut, BTagVariation::HeavyUp);
                 _btagWeight_1a_b_Do = btagCorrector_->evaluate(tree->jetBranches().view(), selector->jets, selector->btagCut, BTagVariation::HeavyDown);
@@ -840,10 +553,11 @@ makeNtuple::makeNtuple(int ac, char** av)
                     _eleEffWeight_Trig_Up = up.trigger;
                 }
                 //https://twiki.cern.ch/twiki/bin/viewauth/CMS/L1ECALPrefiringWeightRecipe
-                if (year=="2016Pre" || year=="2016Post" || year=="2017"){
-                    _prefireSF_Do   = tree->prefireDn_;
-                    _prefireSF      = tree->prefireNom_; 
-                    _prefireSF_Up   = tree->prefireUp_; 
+                if (eventWeighter_->appliesPrefire()) {
+                    const auto prefire = eventWeighter_->prefire(tree->prefireDn_, tree->prefireNom_, tree->prefireUp_);
+                    _prefireSF_Do = prefire.down;
+                    _prefireSF = prefire.nominal;
+                    _prefireSF_Up = prefire.up;
                 }
             }//isMC 
         
@@ -868,30 +582,7 @@ makeNtuple::makeNtuple(int ac, char** av)
     //--------------------------
     //Write tree to the outfile
     //--------------------------
-    if (doOverlapRemoval_TT){
-	std::cout << "Total number of events removed from TTbar:"<< count_overlap <<std::endl;
-    }
-    if(doOverlapRemoval_W || doOverlapRemoval_Z){
-	std::cout << "Total number of events removed from W/ZJets:"<< count_overlap <<std::endl;
-    }
-    if(doOverlapRemoval_Tchannel){
-	std::cout << "Total number of events removed from t-channel:"<< count_overlap <<std::endl;
-    }
-    if (doOverlapInvert_TTG){
-	std::cout << "Total number of events removed from TTGamma:"<< count_overlap <<std::endl;
-    }
-    if (doOverlapInvert_WG || doOverlapInvert_ZG){
-	std::cout << "Total number of events removed from W/Z+Gamma:"<< count_overlap <<std::endl;
-    }
-    if (doOverlapInvert_TG){
-	std::cout << "Total number of events removed from TGJets:"<< count_overlap <<std::endl;
-    }
-    if (doOverlapRemoval_QCD){
-	std::cout << "Total number of events removed from QCD:"<< count_overlap <<std::endl;
-    }
-    if (doOverlapInvert_GJ){
-	std::cout << "Total number of events removed from GJets:"<< count_overlap <<std::endl;
-    }
+    if (isMC) cout << "Total number of overlap events removed from " << sampleType << ": " << count_overlap << endl;
     if(!isMC){
         std::cout << "Total number of HEM events removed from Data  = "<<count_HEM<<std::endl;
         std::cout << "Total number of events with bad lumi section  = "<<count_BadLumi<<std::endl;
@@ -928,27 +619,11 @@ void makeNtuple::FillEvent(std::string year){
     _lumis           = tree->lumis_;
     _isData	         = !isMC;
     _nGoodVtx        = tree->nGoodVtx_;
-    if (isMC){
-        _nPUTrue         = tree->nPUTrue_;
-        // Normalize the event-level generator weight by the full-sample
-        // average: genWeight / (genEventSumw / genEventCount).
-        _genWeight       = tree->genWeight_ / _normGenEventSumw;
-	    //_genWeight       = tree->genWeight_/abs(tree->genWeight_);
-        _evtWeight       = _lumiWeight * _genWeight;
-        if(_evtWeight< 0){
-            std::cout<<"Negative Weight:"<<_evtWeight<<std::endl;
-            std::cout<<"Gen Weight: "<<_genWeight<<std::endl;
-            std::cout << "tree->genWeight_: " << tree->genWeight_ << std::endl;
-            std::cout<<"Lumi Weight: "<<_lumiWeight<<std::endl;
-        }
-        if(_inHEMVeto){
-            _evtWeight = _evtWeight*0.3518; //this is fixed
-        }
-    }
-    else{
-	    _evtWeight= 1.;
-        _genWeight= 1.;
-    }
+    if (isMC) _nPUTrue = tree->nPUTrue_;
+    const auto normalized = sampleNormalizer_->evaluate(isMC ? tree->genWeight_ : 1.f,
+        _inHEMVeto, eventFilter_->hemMCFraction());
+    _genWeight = normalized.generator;
+    _evtWeight = normalized.event;
 
     _pfMET		     = tree->MET_pt_;
     _pfMETPhi    	 = tree->MET_phi_;
@@ -1288,137 +963,45 @@ void makeNtuple::FillEvent(std::string year){
     ljetResVectors.clear();
     bjetResVectors.clear();
     
-    //-----------------------------------------
-    //https://twiki.cern.ch/twiki/bin/view/CMS/TopPtReweighting
-    //-----------------------------------------
-    if (isMC && selector->sampForTopPt){
-        _TopPtWeight_Do = 1.0; 
-        _TopPtWeight    = 1.0;
-        _TopPtWeight_Up = topPtWeight()*topPtWeight();
+    GeneratorWeightInput weightInput{};
+    if (isMC) weightInput.generatorWeight = tree->genWeight_;
+    if (eventWeighter_->appliesGeneratorWeights()) {
+        weightInput.scaleCount = tree->nLHEScaleWeight_;
+        weightInput.pdfCount = tree->nLHEPdfWeight_;
+        weightInput.showerCount = tree->nPSWeight_;
+        weightInput.scale = tree->LHEScaleWeight_;
+        weightInput.pdf = tree->LHEPdfWeight_;
+        weightInput.shower = tree->PSWeight_;
+        weightInput.scaleCapacity = std::size(tree->LHEScaleWeight_);
+        weightInput.pdfCapacity = std::size(tree->LHEPdfWeight_);
+        weightInput.showerCapacity = std::size(tree->PSWeight_);
     }
-
-    //https://twiki.cern.ch/twiki/bin/viewauth/CMS/HowToPDF
-    //https://hypernews.cern.ch/HyperNews/CMS/get/generators/5234.html 
-    //if (isMC){ 
-    if (isMC && !selector->isQCD){//FIXME for UL
-	// Float_t LHE scale variation weights (w_var / w_nominal); 
-	// [0] is mur=0.5 muf=0.5 ; 
-	// [1] is mur=0.5 muf=1 ; 
-	// [2] is mur=0.5 muf=2 ; 
-	// [3] is mur=1 muf=0.5 ; 
-	// [4] is mur=1 muf=1 ; 
-	// [5] is mur=1 muf=2 ; 
-	// [6] is mur=2 muf=0.5 ; 
-	// [7] is mur=2 muf=1 ; 
-	// [8] is mur=2 muf=2 
-    // https://twiki.cern.ch/twiki/bin/viewauth/CMS/TopSystematics
-    std::vector<float>   _genScaleSystWeights;
-	if (tree->nLHEScaleWeight_==9){
-	    for (int i = 0; i < 9; i++){
-	        if(i==2||i==6){continue;}
-	        _genScaleSystWeights.push_back(tree->LHEScaleWeight_[i]);
-	    }
-        _q2weight_NN = tree->LHEScaleWeight_[4];//nominal weight
-//    cout << "NN : " << _q2weight_NN << endl;
-        _q2weight_DD = tree->LHEScaleWeight_[0];
-  //      cout << "DD : " << _q2weight_DD << endl;
-        _q2weight_DN = tree->LHEScaleWeight_[1];//skip 2
-    //     cout << "DN : " << _q2weight_DN << endl;
-        _q2weight_ND = tree->LHEScaleWeight_[3];
-    //     cout << "ND : " << _q2weight_ND << endl;
-        _q2weight_NU = tree->LHEScaleWeight_[5];//skip 6
-   //      cout << "NU : " << _q2weight_NU << endl;
-        _q2weight_UN = tree->LHEScaleWeight_[7];
-  //       cout << "UN : " << _q2weight_UN << endl;
-        _q2weight_UU = tree->LHEScaleWeight_[8];
-  //       cout << "UU : " << _q2weight_UU << endl;
-        double nomWeight=tree->LHEScaleWeight_[4];
-        if (nomWeight!=0){
-            _q2weight_Up = *max_element(_genScaleSystWeights.begin(), _genScaleSystWeights.end())/nomWeight;
-            _q2weight_Do = *min_element(_genScaleSystWeights.begin(), _genScaleSystWeights.end())/nomWeight;
-        }
-	}
-	if (tree->nLHEScaleWeight_==44){
-	    _genScaleSystWeights.push_back(tree->LHEScaleWeight_[0]);
-	    _genScaleSystWeights.push_back(tree->LHEScaleWeight_[5]);
-	    _genScaleSystWeights.push_back(tree->LHEScaleWeight_[15]);
-	    _genScaleSystWeights.push_back(tree->LHEScaleWeight_[24]);
-	    _genScaleSystWeights.push_back(tree->LHEScaleWeight_[34]);
-	    _genScaleSystWeights.push_back(tree->LHEScaleWeight_[39]);
-	    _q2weight_Up = *max_element(_genScaleSystWeights.begin(), _genScaleSystWeights.end());
-	    _q2weight_Do = *min_element(_genScaleSystWeights.begin(), _genScaleSystWeights.end());
-	}
-
-	double pdfMean = 0.;
-    std::vector<float> _pdfSystWeight;
-	for (int j=1; j < tree->nLHEPdfWeight_; j++ ){
-	    _pdfSystWeight.push_back(tree->LHEPdfWeight_[j]);
-        //std::cout<<tree->LHEPdfWeight_[j]<<std::endl;
-	    pdfMean += tree->LHEPdfWeight_[j];
-	}
-	pdfMean = pdfMean/_pdfSystWeight.size();
-	
-	double pdfVariance = 0.;
-	for (int j=0; j < _pdfSystWeight.size(); j++){
-	    pdfVariance += pow((_pdfSystWeight[j]-pdfMean),2.);
-	}
-        if (pdfMean==0) pdfMean=1;
-    float _pdfuncer = 0.;
-	_pdfuncer = sqrt(pdfVariance/_pdfSystWeight.size())/pdfMean;
-    //Do log-norm SF
-    _pdfweight_Up = std::exp(+_pdfuncer);
-    //_pdfweight_Up = (1. + _pdfuncer);
-	_pdfweight_Do = std::exp(-_pdfuncer);
-	//_pdfweight_Do = (1. - _pdfuncer);
-
-    if(_pdfweight_Do <0){
-        std::cout<<"PDF Down Weight: "<<_pdfweight_Do<<std::endl;
-        std::cout<<"PDF Down Weight Uncert: "<<_pdfuncer<<std::endl;
-        std::cout << "PDF weights: ";
-        std::cout<<" Exp PDF Weights: Up= "<<std::exp(_pdfuncer)<<"Down= "<<std::exp(-_pdfuncer)<<std::endl;
-    for (int j = 0; j < tree->nLHEPdfWeight_; ++j) {
-        std::cout <<"j="<<j<<" "<< tree->LHEPdfWeight_[j] << " ";
+    if (eventWeighter_->appliesTopPtWeights()) {
+        weightInput.particleCount = tree->nGenPart_;
+        weightInput.particlePt = tree->GenPart_pt_;
+        weightInput.particlePdgId = tree->GenPart_pdgId_;
+        weightInput.particleStatusFlags = tree->GenPart_statusFlags_;
+        weightInput.particleCapacity = std::size(tree->GenPart_pt_);
     }
-    std::cout << std::endl;
-       // std::cout<<"PDF Var: "<<pdfVariance<<std::endl;
-        std::cout<<"PDF Mean: "<<pdfMean<<std::endl;
-    }
-
-	if (tree->nPSWeight_==4){
-            if (tree->genWeight_ != 0){
-                double scaleWeight=tree->PSWeight_[4];
-                if (scaleWeight==0) scaleWeight=1.;
-                _ISRweight_Up = tree->PSWeight_[2]/scaleWeight;
-                _ISRweight_Do = tree->PSWeight_[0]/scaleWeight;
-
-                _FSRweight_Up = tree->PSWeight_[3]/scaleWeight;
-                _FSRweight_Do = tree->PSWeight_[1]/scaleWeight;
-            }
-        }
-
-    }
-}
-
-// https://twiki.cern.ch/twiki/bin/viewauth/CMS/TopPtReweighting
-double makeNtuple::SFtop(double pt){
-    return exp(0.0615 - 0.0005*pt);
-}
-
-double makeNtuple::topPtWeight(){
-    double toppt=0.0;
-    double antitoppt=0.0;
-    double weight = 1.0;
-
-    // TODO needs to be reimplemented with NANOAOD
-    for(int mcInd=0; mcInd<tree->nGenPart_; ++mcInd){
-    	if(tree->GenPart_pdgId_[mcInd]==6  && tree->GenPart_statusFlags_[mcInd]>>13&1) toppt = tree->GenPart_pt_[mcInd];
-    	if(tree->GenPart_pdgId_[mcInd]==-6 && tree->GenPart_statusFlags_[mcInd]>>13&1) antitoppt = tree->GenPart_pt_[mcInd];
-    }
-    if(toppt > 0.001 && antitoppt > 0.001)
-	weight = sqrt( SFtop(toppt) * SFtop(antitoppt) );
-    
-    return weight;
-    
+    const auto weights = eventWeighter_->generator(weightInput);
+    _TopPtWeight_Do = weights.topPt.down;
+    _TopPtWeight = weights.topPt.nominal;
+    _TopPtWeight_Up = weights.topPt.up;
+    _q2weight_Up = weights.scale.up;
+    _q2weight_Do = weights.scale.down;
+    _q2weight_NN = weights.scaleNN;
+    _q2weight_DD = weights.scaleDD;
+    _q2weight_DN = weights.scaleDN;
+    _q2weight_ND = weights.scaleND;
+    _q2weight_NU = weights.scaleNU;
+    _q2weight_UN = weights.scaleUN;
+    _q2weight_UU = weights.scaleUU;
+    _pdfweight_Up = weights.pdf.up;
+    _pdfweight_Do = weights.pdf.down;
+    _ISRweight_Up = weights.isr.up;
+    _ISRweight_Do = weights.isr.down;
+    _FSRweight_Up = weights.fsr.up;
+    _FSRweight_Do = weights.fsr.down;
 }
 
 vector<bool> makeNtuple::passPhoMediumID(int phoInd){

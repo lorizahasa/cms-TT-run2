@@ -15,7 +15,9 @@ OBJECTS := src/EventTree.o src/Selector.o src/EventSelector.o \
            src/JetBranches.o src/JetSelector.o src/JetCorrector.o src/BTagCorrector.o \
            src/FatJetBranches.o src/FatJetSelector.o src/FatJetCorrector.o src/TopTagCorrector.o \
            src/METBranches.o src/METCorrector.o src/MassReconstructor.o \
-           src/METzCalculator.o src/TopEventCombinatorics.o
+           src/METzCalculator.o src/TopEventCombinatorics.o \
+           src/EventFilter.o src/SampleNormalizer.o src/EventWeighter.o \
+           src/OverlapRemove.o src/Utils.o
 LOCAL_HEADERS := $(wildcard interface/*.h)
 
 .PHONY: all clean
@@ -27,10 +29,8 @@ src/%.o: src/%.cpp
 src/%.o: src/%.cc
 	$(CXX) $(CXXFLAGS) $(BUILD_FLAGS) -MMD -MP -o $@ -c $<
 
-# These legacy translation units are still compiled at link time. Track all
-# local headers explicitly; their extraction into object files is a later step.
-makeNtuple: $(OBJECTS) makeNtuple.C src/OverlapRemove.cpp src/Utils.cc Makefile $(LOCAL_HEADERS)
-	$(CXX) $(CXXFLAGS) $(BUILD_FLAGS) -o $@ makeNtuple.C $(OBJECTS) src/OverlapRemove.cpp src/Utils.cc $(ROOT_L)
+makeNtuple: $(OBJECTS) makeNtuple.C Makefile $(LOCAL_HEADERS)
+	$(CXX) $(CXXFLAGS) $(BUILD_FLAGS) -o $@ makeNtuple.C $(OBJECTS) $(ROOT_L)
 
 -include $(OBJECTS:.o=.d)
 

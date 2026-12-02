@@ -29,8 +29,6 @@ Selector::Selector() {
     scaleEle   = true;
     scalePho   = true;
     isSignal   = false;
-    isQCD      = false;
-    sampForTopPt = false; // default if not set externally
 }
 
 Selector::~Selector() {

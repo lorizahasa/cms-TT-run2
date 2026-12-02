@@ -20,6 +20,9 @@
 #include "TRandom3.h"
 #include "EventTree.h"
 #include "EventSelector.h"
+#include "EventFilter.h"
+#include "EventWeighter.h"
+#include "SampleNormalizer.h"
 #include "Selector.h"
 
 #include "JetCorrector.h"
@@ -38,11 +41,9 @@
 #include "vector"
 
 
-#include "ReaderLumiSF.h"
 #include "MuonCorrector.h"
 #include "ElectronCorrector.h"
 #include "PhotonCorrector.h"
-#include "ReaderLumiMask.h"
 
 #include "OverlapRemove.h"
 
@@ -58,6 +59,9 @@ class makeNtuple {
     EventTree* tree;   
     std::unique_ptr<EventSelector> eventSelector_;
     EventSelectionResult eventSelection_;
+    std::unique_ptr<EventFilter> eventFilter_;
+    std::unique_ptr<EventWeighter> eventWeighter_;
+    std::unique_ptr<SampleNormalizer> sampleNormalizer_;
     Selector* selector;   
 	
     bool isMC;
@@ -83,7 +87,6 @@ class makeNtuple {
     std::unique_ptr<MassReconstructor> massReconstructor_;
     std::unique_ptr<MuonCorrector> muCorrector_;
     std::unique_ptr<ElectronCorrector> eleCorrector_;
-    LumiMask* lumiMask;
     std::unique_ptr<PhotonCorrector> phoCorrector_;
 
     std::unique_ptr<JetCorrector> jetCorrector_;
@@ -180,7 +183,6 @@ class makeNtuple {
 
     Float_t  _evtWeight;
     Float_t  _lumiWeight;
-    Double_t _normGenEventSumw;
 
     Float_t  _pfMET;
     Float_t  _pfMETPhi;
@@ -350,8 +352,6 @@ class makeNtuple {
     void FillEvent(std::string year);
     //void FillEvent(std::string year, bool isHemVetoObj); //HEM test
     void InitBranches();
-    double SFtop(double pt);
-    double topPtWeight();
     void findPhotonCategory(int phoInd, EventTree* tree, bool* genuine, bool *misIDele, bool *hadronicphoton, bool* hadronicfake, bool* puPhoton, bool verbose=false);
     /* int findPhotonParentage(int phoInd, EventTree* tree); */
     int findPhotonGenMatch(int phoInd, EventTree* tree);

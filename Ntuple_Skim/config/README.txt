@@ -19,6 +19,11 @@ MassReconstruction.json contains masses, fixed resolutions, jet limits and
 the existing neutrino-solver options.
 EventSelector.json contains the MET threshold, loose-lepton veto limits and
 dilepton Z-mass window. Single-lepton/dilepton mode follows the existing CLI.
+EventFilter.json contains ordered overlap/sample rules, inclusive-photon
+stitching, HEM boundaries/fraction and certification-file references per era.
+SampleNormalizer.json contains luminosities and the existing cross sections.
+EventWeighter.json contains pileup inputs, prefire applicability, top-pT
+coefficients/sample groups and the existing generator-weight exclusions.
 Branches.json contains the required object names, grouped by object.
 C++ retains branch types, selection algorithms and correction calculations.
 Official correction inputs in weight/ are not copied into these JSON files.
@@ -195,9 +200,58 @@ selection, preserving jet smearing/RNG order, and owns histogram filling.
 
 Old EventPick nJet/nBJet/nPhoton/nLepton settings, year and title were unused;
 they are not carried forward as misleading configuration fields. No jet,
-b-tag or photon selection has been added at this preselection stage. Topology
-selections, HEM/overlap/lumi filtering, event weights and output schema remain
-in their existing layers pending later restructuring. Pair mass arithmetic,
+b-tag or photon selection has been added at this preselection stage. Filtering
+and event weights are now separate components described below; topology cuts
+and ROOT output mapping retain their existing behavior. Pair mass arithmetic,
 inclusive mass-window/MET boundaries and nonzero trigger/PV tests are unchanged.
 The legacy charge-product > 0 rejection is retained, rather than adding a new
 nonzero-charge requirement. Invalid dilepton indices now throw contextual errors.
+
+EventFilter selects overlap rules once for the sample, then delegates to the
+unchanged overlap algorithms. Rule order and exact-versus-substring matching
+are retained, including samples matching multiple rules. The coordinator keeps
+the order overlap -> overlap cutflow bin -> inclusive-photon stitching -> HEM
+-> luminosity mask -> JEC/MET -> object processing -> channel preselection.
+The inclusive TTGamma stitch still rejects LHE photons at pT >= 100 GeV; it
+does not introduce an additional acceptance cut on the dedicated pT samples.
+
+HEM still inspects all input electrons/photons with pT >= 15 GeV and all input
+AK4 jets without a new pT/ID requirement, before JEC/object selection. Eta/phi
+boundaries are strict. It is enabled only for 2018; affected data at run >=
+319077 are vetoed and affected MC receive the same 0.3518 factor. The event
+flag still records affected geometry, including data before that run boundary.
+The certification reader uses nlohmann instead of Boost, retaining inclusive
+lumi intervals and rejection of unknown runs. Malformed files fail at startup.
+
+SampleNormalizer owns full-sample count/sumw reading and normalization. Every
+job receives the complete input list, including files outside its assigned
+split; no deduplication or selected-event denominator is introduced. Metadata
+still come from ROOT hGenEventCount/hGenEventSumw, not the skim normalization
+JSON. Cross-section values were exported from the original compiled table
+with round-trip precision; signal samples retain their existing 1 pb setting.
+The old ReaderLumiSF.h/ReaderLumiMask.h are inactive historical references.
+
+The luminosity factor sigma*L/genEventCount is rounded to Float_t as before.
+The generator factor genWeight/(genEventSumw/genEventCount) is rounded separately,
+then multiplied by the luminosity factor; HEM multiplication follows. This
+order is retained rather than algebraically reassociating sigma*L*genWeight/sumw.
+Weight_lumi continues to include generator normalization and HEM. Weight_gen
+remains a separate diagnostic branch. PU, object and theory factors retain
+their own branches; no extra combined event weight is introduced. Data are
+unity, and the exact Test/TestAll/TestFull metadata bypass remains available.
+
+EventWeighter owns pileup evaluation and event-level prefire/top-pT/LHE-scale/
+PDF/shower formulas. Prefire is applicable only to 2016Pre/2016Post/2017 MC;
+data and 2018 never read the unused prefire values. Generator inputs are only
+read for enabled sample groups. Exclusions and top-pT sample classification
+are no longer object-selector responsibilities. Top-pT nominal/down remain
+unity and up remains the square of the old top-pT factor; no new nominal
+top-pT correction has been enabled. Scale/PDF/shower operation order and Float_t
+rounding remain unchanged. The empty-PDF and fifth-shower-slot behaviors are
+explicitly preserved and logged under OPEN-W in fixed_bug.txt.
+
+Normalization and weight errors now have component/sample/file context and
+propagate to main's nonzero exit. Array-view checks protect calculations but
+do not replace the remaining generator branch reader's pre-read safeguards;
+that reader is a later restructuring step. ROOT schema and downstream usage
+of the separate stored weights have not been changed.

@@ -1,0 +1,20 @@
+Event filtering, normalization and weights
+
+- Extract EventFilter for overlap/stitching, HEM and luminosity masks while
+  preserving the original cutflow order and delegating to the same algorithms.
+- Extract SampleNormalizer for full-sample ROOT metadata and separately rounded
+  luminosity/generator/event factors. Move all 99 cross sections and era
+  luminosities to JSON without changing their numerical values.
+- Extract EventWeighter for PU/prefire and top-pT/scale/PDF/shower weights.
+  Move sample groups, correction references and coefficients into JSON.
+- Remove generator-weight sample responsibilities from the object selector;
+  retain the ROOT schema, separate weight branches and existing prescriptions.
+- Improve metadata error exits, resource ownership, certification validation
+  and calculation input checks. Log fixes and preserved physics issues.
+
+All 11 saved 2016Post cases match exactly across 977,608 processed entries,
+including schemas, scalar/vector branches, histograms and cutflows. Focused
+original-code comparisons cover filter boundaries, all four eras, signed
+normalization and generator-weight layouts. Study artifacts remain local.
+Physics fixes, generator branch restructuring, output/main-loop organization
+and production workflow packaging remain separate subsequent steps.

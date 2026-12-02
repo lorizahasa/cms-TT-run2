@@ -42,6 +42,18 @@ int integer(const Json& value) {
     return value.get<int>();
 }
 
+std::vector<std::string> stringList(const Json& value, const std::string& context) {
+    if (!value.is_array()) throw std::runtime_error(context + ": expected an array");
+    std::vector<std::string> result;
+    std::set<std::string> unique;
+    for (const auto& item : value) {
+        auto text = item.get<std::string>();
+        if (text.empty() || !unique.insert(text).second) throw std::runtime_error(context + ": empty or duplicate value");
+        result.push_back(std::move(text));
+    }
+    return result;
+}
+
 HistogramInput histogram(const Json& value, const std::string& context) {
     keys(value, {"file", "histogram"}, context);
     HistogramInput result{value.at("file").get<std::string>(),
@@ -296,6 +308,90 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
         if (reco.resolvedJetLimit < 5 || reco.boostedJetLimit < 2 || reco.neutrinoRootStrategy < 0 || reco.neutrinoRootStrategy > 3 ||
             (reco.neutrinoLeptonType != "muon" && reco.neutrinoLeptonType != "electron" && reco.neutrinoLeptonType != "tau"))
             throw std::runtime_error("Invalid reconstruction jet limit or neutrino option");
+
+        const auto filters = read(base / "EventFilter.json");
+        keys(filters, {"schema_version", "eras", "hem", "overlap_rules", "inclusive_photon_stitching"}, "EventFilter");
+        keys(filters.at("eras"), eras, "EventFilter eras");
+        const auto& filterEra = filters.at("eras").at(era);
+        keys(filterEra, {"lumi_mask", "apply_hem"}, "EventFilter " + era);
+        auto& filter = result.eventFilter;
+        filter.lumiMask = text(filterEra.at("lumi_mask"));
+        filter.applyHEM = filterEra.at("apply_hem").get<bool>();
+        const auto& hem = filters.at("hem");
+        keys(hem, {"first_affected_run", "min_eta", "max_eta", "min_phi", "max_phi",
+                   "min_electron_pt_GeV", "min_photon_pt_GeV", "mc_retained_fraction"}, "EventFilter HEM");
+        const int firstRun = integer(hem.at("first_affected_run"));
+        if (firstRun <= 0) throw std::runtime_error("Invalid HEM first run");
+        filter.firstHEMRun = firstRun;
+        filter.minEta = hem.at("min_eta").get<double>(); filter.maxEta = hem.at("max_eta").get<double>();
+        filter.minPhi = hem.at("min_phi").get<double>(); filter.maxPhi = hem.at("max_phi").get<double>();
+        filter.minElectronPt = hem.at("min_electron_pt_GeV").get<double>();
+        filter.minPhotonPt = hem.at("min_photon_pt_GeV").get<double>();
+        filter.hemMCFraction = hem.at("mc_retained_fraction").get<double>();
+        for (double value : {filter.minEta,filter.maxEta,filter.minPhi,filter.maxPhi})
+            if (!std::isfinite(value)) throw std::runtime_error("Nonfinite HEM boundary");
+        positive(filter.minElectronPt, "HEM electron pT"); positive(filter.minPhotonPt, "HEM photon pT");
+        positive(filter.hemMCFraction, "HEM MC fraction");
+        if (filter.minEta >= filter.maxEta || filter.minPhi >= filter.maxPhi || filter.hemMCFraction > 1.)
+            throw std::runtime_error("Invalid HEM interval or fraction");
+        const auto& rules = filters.at("overlap_rules");
+        if (!rules.is_array()) throw std::runtime_error("EventFilter overlap_rules must be an array");
+        std::set<std::string> ruleNames;
+        for (const auto& rule : rules) {
+            keys(rule, {"name", "exact_samples", "contains_tokens", "keep_overlap", "algorithm",
+                        "min_photon_pt_GeV", "max_abs_photon_eta", "min_delta_r"}, "overlap rule");
+            OverlapRuleConfig value;
+            value.name = text(rule.at("name"));
+            if (!ruleNames.insert(value.name).second) throw std::runtime_error("Duplicate overlap rule " + value.name);
+            value.exactSamples = stringList(rule.at("exact_samples"), "overlap exact samples");
+            value.containsTokens = stringList(rule.at("contains_tokens"), "overlap sample tokens");
+            if (value.exactSamples.empty() && value.containsTokens.empty()) throw std::runtime_error("Empty overlap sample selection");
+            value.keepOverlap = rule.at("keep_overlap").get<bool>();
+            const auto algorithm = text(rule.at("algorithm"));
+            if (algorithm != "all" && algorithm != "exclude_top_decay") throw std::runtime_error("Unknown overlap algorithm " + algorithm);
+            value.algorithm = algorithm == "all" ? OverlapAlgorithm::All : OverlapAlgorithm::ExcludeTopDecay;
+            value.minPhotonPt = rule.at("min_photon_pt_GeV").get<double>();
+            value.maxAbsPhotonEta = rule.at("max_abs_photon_eta").get<double>(); value.minDR = rule.at("min_delta_r").get<double>();
+            positive(value.minPhotonPt, "overlap photon pT"); positive(value.maxAbsPhotonEta, "overlap eta"); positive(value.minDR, "overlap delta R");
+            filter.overlapRules.push_back(std::move(value));
+        }
+        const auto& stitching = filters.at("inclusive_photon_stitching");
+        keys(stitching, {"exact_samples", "remove_lhe_photon_at_or_above_GeV"}, "inclusive photon stitching");
+        filter.inclusivePhotonSamples = stringList(stitching.at("exact_samples"), "inclusive photon samples");
+        filter.stitchingMinPhotonPt = stitching.at("remove_lhe_photon_at_or_above_GeV").get<double>();
+        positive(filter.stitchingMinPhotonPt, "inclusive photon stitching pT");
+
+        const auto normalization = read(base / "SampleNormalizer.json");
+        keys(normalization, {"schema_version", "luminosity_pb_inverse", "cross_sections_pb"}, "SampleNormalizer");
+        keys(normalization.at("luminosity_pb_inverse"), eras, "normalization luminosities");
+        for (const auto& value : normalization.at("luminosity_pb_inverse")) positive(value.get<double>(), "luminosity");
+        result.sampleNormalization.luminosity = normalization.at("luminosity_pb_inverse").at(era).get<double>();
+        const auto& xs = normalization.at("cross_sections_pb");
+        if (!xs.is_object() || xs.empty()) throw std::runtime_error("Empty cross-section table");
+        for (auto it = xs.begin(); it != xs.end(); ++it) {
+            if (it.key().empty()) throw std::runtime_error("Empty sample name");
+            const double value = it.value().get<double>();
+            positive(value, "sample cross section " + it.key());
+            result.sampleNormalization.crossSections.emplace(it.key(),value);
+        }
+
+        const auto weights = read(base / "EventWeighter.json");
+        keys(weights, {"schema_version", "eras", "disable_generator_weight_tokens", "top_pt"}, "EventWeighter");
+        keys(weights.at("eras"), eras, "EventWeighter eras");
+        const auto& weightEra = weights.at("eras").at(era);
+        keys(weightEra, {"pileup_file", "pileup_correction", "apply_prefire"}, "EventWeighter " + era);
+        auto& weight = result.eventWeights;
+        weight.pileupFile = text(weightEra.at("pileup_file")); weight.pileupCorrection = text(weightEra.at("pileup_correction"));
+        weight.applyPrefire = weightEra.at("apply_prefire").get<bool>();
+        weight.disableGeneratorTokens = stringList(weights.at("disable_generator_weight_tokens"), "generator exclusion tokens");
+        const auto& top = weights.at("top_pt");
+        keys(top, {"sample_tokens", "coefficient_a", "coefficient_b_per_GeV", "min_pt_GeV", "last_copy_status_bit"}, "top pT weight");
+        weight.topPtSampleTokens = stringList(top.at("sample_tokens"), "top pT sample tokens");
+        weight.topPtA = top.at("coefficient_a").get<double>(); weight.topPtB = top.at("coefficient_b_per_GeV").get<double>();
+        weight.minTopPt = top.at("min_pt_GeV").get<double>(); weight.lastCopyStatusBit = integer(top.at("last_copy_status_bit"));
+        positive(weight.minTopPt, "top pT weight threshold");
+        if (!std::isfinite(weight.topPtA) || !std::isfinite(weight.topPtB) || weight.lastCopyStatusBit < 0 || weight.lastCopyStatusBit > 30)
+            throw std::runtime_error("Invalid top pT weight coefficients/status bit");
 
         const auto branches = read(base / "Branches.json");
         keys(branches, {"schema_version", "muon", "electron", "photon", "jet", "fatjet", "met"}, "Branches");
