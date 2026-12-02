@@ -1,0 +1,20 @@
+Ntuple output and event observables
+
+- Extract NtupleRecord for output storage/defaults and NtupleOutput for ROOT
+  lifetime, branch creation, counters/cutflows, filling and writing.
+- Extract EventObservables for selected-object kinematics, HT/ST, lepton/photon
+  masses, photon-origin labels and reconstruction input vectors. Move photon
+  origin settings to JSON; retain the existing formulas and working-state rules.
+- Keep corrections and reconstruction as coordinator calls. Remove unused
+  unbranched bookkeeping and protect calculation/matching input boundaries.
+- Check ROOT output errors, make ownership explicit and log safety fixes plus
+  deferred physics findings. Preserve all output branch names/types/defaults,
+  systematic switches, cutflow labels, arithmetic and rounding conventions.
+- Leave local/Condor wrappers, inputs and submission configuration unchanged.
+
+All 11 saved 2016Post cases match exactly across 977,608 processed entries.
+The final executable is identical to the validated executable. Focused checks
+compare 5,266 original observable cases and all four output switch combinations,
+including schemas, branch values, reset defaults and histogram contents/errors.
+Validation artifacts remain local. Physics fixes and workflow packaging remain
+separate work.

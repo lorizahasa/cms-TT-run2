@@ -566,3 +566,69 @@ Input identities and current source/configuration/executable hashes match
 the frozen snapshot. No ROOT missing/incompatible branch warnings remain in
 these production comparison logs. See refactor/comparisons.json and
 final_verification.json. The build is current and diff checks pass.
+
+NT024 -- ROOT output errors and ownership
+Previous behavior: failure to open the output printed an error and returned
+from the constructor, after which main reported success. Tree fills and final
+writes were unchecked, with raw output ownership mixed into the coordinator.
+Fix: NtupleOutput owns the file and ROOT objects, checks opening/filling/writing/
+closing, and reports failures through main's nonzero exit. Its record stays
+alive for the full lifetime of branch addresses; copy/move are disabled.
+Finalization is explicit and closed-writer operations reject. Focused tests
+reject 17 closed/lifecycle/path errors. Successful branch schema, histogram
+layout and write order are retained. No production wrapper change is included.
+
+NT025 -- Unused output reads and calculation input safety
+Previous behavior: FillEvent read Jet_genJetIdx even in data into a vector
+that was never branched or subsequently used. Selected-object indices and
+jet metadata were assumed aligned in the observable filling layer.
+Fix: remove the unused copy and other unbranched output/working fields.
+EventObservables checks selected indices, required payloads and jet metadata
+alignment before calculation. Data do not read generator-match arrays.
+No saved output field was removed, and no valid event cut was introduced.
+
+NT026 -- Photon classification match/ancestry bounds
+Previous behavior: the matched-photon path indexed generator particles
+without checking the match index, and relied on unchecked ancestry traversal.
+Fix: EventObservables validates the photon match (-1 remains valid unmatched)
+and its ancestry before classifying. Invalid/cyclic input aborts with context;
+no new origin, cone/status or physics-parentage criterion is imposed.
+This closes the photon-to-GenPart portion of OPEN-F02; other matching-index
+uses keep their existing behavior pending the separate physics/safety review.
+
+Output storage, writing and event observable extraction
+-----------------------------------------------------
+NtupleRecord now holds the existing output fields, reset defaults and mapping
+of reconstruction results. NtupleOutput owns branch definitions, ROOT lifetime,
+counts/cutflows and writing. EventObservables owns object/HT/ST/mass calculations,
+working four-vectors and photon-origin labels. The producer coordinates these
+with the existing selectors, corrections and reconstruction. Correction factors
+remain in separate output branches with the same rounding and multiplication.
+Photon-origin settings move to EventObservables.json with identical values.
+Root branch names/types/order and systematic/channel-cutflow switches are fixed
+by the existing output contract. The C++ record has no reserved leading-underscore
+member identifiers. No AN, skim, CBA, MVA or local/Condor workflow edits are made.
+
+Local records: local_runs/output_srp_2016Post_20261201/.
+Focused original-code comparison: 5,266 exact observable/record/working-vector
+cases, covering both channels, mixed/dilepton/no-lepton diagnostic inputs,
+selected jets that are not an input prefix, empty/multiple photons and AK8 jets,
+photon-origin categories/cone boundaries and cross-event lepton state. Six
+malformed calculation/matching inputs reject. Four output modes match the
+frozen writer exactly in schema, data values, reset defaults, histogram labels,
+contents, errors and Sumw2 settings. Four era configurations load; 11 malformed
+observable configurations reject.
+All 11 saved post-reader (9f1a824) 2016Post cases match exactly over 977,608
+processed skim entries, including input identities, selected counts, every
+saved scalar/vector branch, schemas, histograms and cutflows. The final
+executable is byte-identical to the one used for that run; final source hashes
+and snapshot paths are recorded separately in final_verification.json.
+
+Preserved observable findings -- NOT fixed in this extraction
+-----------------------------------------------------------
+OPEN-O01: HT still sums tree jetPt[0..Nselected-1], rather than using the
+selected jet indices. ST inherits this HT convention. The non-prefix fixture
+cases deliberately verify preservation; changing it is a later physics fix.
+OPEN-O02: when diagnostic save-all input has no selected lepton, the old
+lepton four-vector can carry over from the previous event. EventObservables
+isolates this in legacyLepton_; it is not silently reset during extraction.

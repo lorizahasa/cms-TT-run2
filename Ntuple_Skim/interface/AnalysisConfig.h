@@ -94,6 +94,12 @@ struct EventSelectionConfig {
     int maxLooseMuons, maxLooseElectrons;
 };
 
+struct EventObservablesConfig {
+    double classificationMinPt, classificationCone;
+    int maxAncestorPdgExclusive, hadronicMesonPdg;
+    std::vector<int> excludedParticleIds;
+};
+
 enum class OverlapAlgorithm { All, ExcludeTopDecay };
 struct OverlapRuleConfig {
     std::string name;
@@ -160,6 +166,7 @@ struct AnalysisConfig {
     GeneratorBranchConfig generatorBranches;
     MassReconstructionConfig massReconstruction;
     EventSelectionConfig eventSelection;
+    EventObservablesConfig eventObservables;
     EventFilterConfig eventFilter;
     SampleNormalizationConfig sampleNormalization;
     EventWeightConfig eventWeights;

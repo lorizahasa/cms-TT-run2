@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "photon_origin": {
+    "min_particle_pt_GeV": 5.0,
+    "cone_delta_r": 0.3,
+    "max_ancestor_abs_pdg_exclusive": 37,
+    "hadronic_meson_pdg": 111,
+    "excluded_particle_ids": [12, -12, 14, -14, 16, -16]
+  }
+}

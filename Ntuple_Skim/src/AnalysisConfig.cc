@@ -82,6 +82,28 @@ AnalysisConfig AnalysisConfig::load(const std::string& directory, const std::str
             throw std::runtime_error("EventSelector: MET and loose-lepton limits must be nonnegative");
         positive(preselection.dileptonZMass, "EventSelector dilepton_z_mass_GeV");
         positive(preselection.dileptonMassWindow, "EventSelector dilepton_mass_window_GeV");
+        const auto observables = read(base / "EventObservables.json");
+        keys(observables, {"schema_version", "photon_origin"}, "EventObservables");
+        const auto& origin = observables.at("photon_origin");
+        keys(origin, {"min_particle_pt_GeV", "cone_delta_r", "max_ancestor_abs_pdg_exclusive",
+                      "hadronic_meson_pdg", "excluded_particle_ids"}, "photon origin");
+        auto& observableConfig = result.eventObservables;
+        observableConfig.classificationMinPt = origin.at("min_particle_pt_GeV").get<double>();
+        observableConfig.classificationCone = origin.at("cone_delta_r").get<double>();
+        observableConfig.maxAncestorPdgExclusive = integer(origin.at("max_ancestor_abs_pdg_exclusive"));
+        observableConfig.hadronicMesonPdg = integer(origin.at("hadronic_meson_pdg"));
+        positive(observableConfig.classificationMinPt, "photon-origin minimum particle pT");
+        positive(observableConfig.classificationCone, "photon-origin cone");
+        if (observableConfig.maxAncestorPdgExclusive <= 0 || observableConfig.hadronicMesonPdg <= 0)
+            throw std::runtime_error("Invalid photon-origin PDG thresholds");
+        const auto& excluded = origin.at("excluded_particle_ids");
+        if (!excluded.is_array()) throw std::runtime_error("Photon-origin excluded IDs must be an array");
+        std::set<int> uniqueIds;
+        for (const auto& value : excluded) {
+            const int id = integer(value);
+            if (!id || !uniqueIds.insert(id).second) throw std::runtime_error("Invalid/duplicate photon-origin excluded ID");
+            observableConfig.excludedParticleIds.push_back(id);
+        }
         const auto selection = read(base / "MuonSelector.json");
         keys(selection, {"schema_version", "prompt", "loose"}, "MuonSelector");
         const auto& p = selection.at("prompt");

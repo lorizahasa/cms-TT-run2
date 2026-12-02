@@ -24,6 +24,8 @@ stitching, HEM boundaries/fraction and certification-file references per era.
 SampleNormalizer.json contains luminosities and the existing cross sections.
 EventWeighter.json contains pileup inputs, prefire applicability, top-pT
 coefficients/sample groups and the existing generator-weight exclusions.
+EventObservables.json contains the existing photon-origin cone, pT, ancestor
+and excluded-particle settings. Observable calculations have no correction inputs.
 Branches.json contains input names grouped by object, event and generator.
 C++ retains branch types, selection algorithms and correction calculations.
 Official correction inputs in weight/ are not copied into these JSON files.
@@ -292,3 +294,37 @@ Legacy PSWeight[4] backing storage is deliberately not reset or synthesized
 when nPSWeight == 4. Its physics correction remains OPEN-W02. Cross-object
 matching-index checks and legacy photon classification/output organization
 remain later work; these readers do not change the corresponding algorithms.
+
+NtupleRecord is plain storage for the 179 possible output fields and their
+original types/defaults. Its C++ member names do not define the ROOT interface:
+NtupleOutput retains the exact legacy branch strings and their order. Reset
+clears vectors without discarding their capacity, restores old sentinels/unity
+weights, and resetEvent explicitly supplies the current HEM flag afterward.
+Unused unbranched fields, VID helpers, charge bookkeeping and the unbranched
+Jet_genJetIdx copy are no longer output responsibilities.
+
+NtupleOutput owns the ROOT file/tree, record, bookkeeping histograms, branch
+creation, filling and explicit successful finalization. ROOT objects belong to
+the file, and the record outlives their branch addresses. The writer cannot be
+copied or moved. It preserves the systematic-branch switch, optional channel
+cutflows, histogram classes/binning/labels/Sumw2 settings and write order.
+Errors in opening/filling/writing/closing the output propagate to main. Closing
+resources on an exception does not mark a job as successfully finalized.
+
+EventObservables fills the plain record from selected object views, without
+ROOT file/tree access or evaluating correction factors. It calculates HT/ST,
+dilepton/diphoton/lepton-photon quantities, object output kinematics, photon
+origin labels and the four-vectors needed by MassReconstructor. Working vectors
+reuse capacity between events. The coordinator keeps correction evaluation,
+normalization and reconstruction calls; the record only maps their results.
+Photon-origin matching retains the same five underlying labels, with fake and
+pileup photons combined in the existing hadronic-fake output branch. Invalid
+selected/matching indices and unaligned jet metadata fail explicitly.
+
+Two known behaviors are retained: HT sums the first N input jet pT values,
+where N is the selected-jet count; diagnostic events with no selected lepton
+can reuse the last lepton four-vector. They are logged under OPEN-O for the
+later physics pass. Lepton loop order, mass/ST arithmetic, Float_t rounding,
+photon classification and failed-reconstruction sentinels remain unchanged.
+No local-run wrapper, Condor configuration or submission workflow was updated
+as part of this output extraction.

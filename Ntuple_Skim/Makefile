@@ -17,7 +17,8 @@ OBJECTS := src/EventTree.o src/Selector.o src/EventSelector.o \
            src/METBranches.o src/METCorrector.o src/MassReconstructor.o \
            src/METzCalculator.o src/TopEventCombinatorics.o \
            src/EventFilter.o src/SampleNormalizer.o src/EventWeighter.o \
-           src/OverlapRemove.o src/Utils.o src/EventBranches.o src/GeneratorBranches.o
+           src/OverlapRemove.o src/Utils.o src/EventBranches.o src/GeneratorBranches.o \
+           src/NtupleRecord.o src/NtupleOutput.o src/EventObservables.o
 LOCAL_HEADERS := $(wildcard interface/*.h)
 
 .PHONY: all clean
