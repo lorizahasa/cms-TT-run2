@@ -1,82 +1,163 @@
+#!/usr/bin/env python3
+"""Prepare a frozen Ntuple payload and JDL files. Never submits or changes EOS."""
+import argparse
+from datetime import datetime, timezone
+import importlib.util
+import json
 import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import subprocess
 import sys
-import itertools
+import tarfile
 sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+NTUPLE = HERE.parent
+sys.path.insert(0, str(NTUPLE))
+import workflow as wf
 
-#IMPORT MODULES FROM OTHER DIR
-sys.path.insert(0, os.getcwd().replace("condor",""))
-sys.path.insert(0, os.getcwd().replace("Ntuple_Skim/condor","Skim_NanoAOD/sample"))
-from NtupleInputs import *
-from JobsNano_cff import Samples_2016Pre, Samples_2016Post,  Samples_2017, Samples_2018 
 
-if os.path.exists("tmpSub"):
-    os.system("rm -r tmpSub")
-    print("Deleted dir: tmpSub")
-os.system("mkdir -p tmpSub/log")
-print("Created dir: tmpSub")
-condorLogDir = "log"
-tmpDir = "tmpSub"
-tarFile = "%s/Ntuple_Skim.tar.gz"%tmpDir
-if os.path.exists(tarFile):
-	os.system("rm %s"%tarFile)
-os.system("tar -zcvf %s ../../Ntuple_Skim --exclude condor"%tarFile)
-os.system("cp runMakeNtuple.sh %s/"%tmpDir)
-common_command = \
-'Universe   = vanilla\n\
-should_transfer_files = YES\n\
-when_to_transfer_output = ON_EXIT\n\
-Transfer_Input_Files = Ntuple_Skim.tar.gz, runMakeNtuple.sh\n\
-use_x509userproxy = true\n\
-request_memory= 9216 \n\
-Output = %s/log_$(cluster)_$(process).stdout\n\
-Error  = %s/log_$(cluster)_$(process).stderr\n\n'%(condorLogDir, condorLogDir)
-#----------------------------------------
-#Create jdl files
-#----------------------------------------
-subFile = open('%s/condorSubmit.sh'%tmpDir,'w')
-nJobAll = 0
-for year in Years:
-    nJobYear = 0
-    sampleList = eval("Samples_%s"%year)
-    jdlName = 'submitJobs_%s.jdl'%(year)
-    jdlFile = open('%s/%s'%(tmpDir, jdlName),'w')
-    jdlFile.write('Executable =  runMakeNtuple.sh \n')
-    jdlFile.write(common_command)
-    for decay in Decays:
-        for syst in get_syst_List(year, decay):
-            outDir = "%s/%s/%s/%s"%(outNtupleDir, year, decay, syst)
-            outDirPath = "/eos/cms/%s" % outDir
-            check_cmd = "eos root://eoscms.cern.ch ls %s > /dev/null 2>&1" % outDirPath
+def dependencies(value, years):
+    result = set()
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if key == "eras":
+                for year in years:
+                    result.update(dependencies(child[year], years))
+            else:
+                result.update(dependencies(child, years))
+    elif isinstance(value, list):
+        for child in value:
+            result.update(dependencies(child, years))
+    elif isinstance(value, str) and value.startswith("weight/"):
+        path = PurePosixPath(value)
+        if ".." in path.parts:
+            raise ValueError("Invalid correction path: " + value)
+        result.add(value)
+    return result
 
-            # Check if directory exists on EOS
-            if os.system(check_cmd) == 0:  # if the ls command succeeds
-                print("Deleted out dir: %s" % outDirPath)
-                os.system("eos root://eoscms.cern.ch rm -r %s" % outDirPath)
 
-            #if os.path.exists("/eos/cms/%s"%outDir):
-            #    print("Deleted out dir: %s"%outDir)
-            #    os.system("eos root://eoscms.cern.ch rm -r %s"%outDir) 
-            #os.system("eos root://cmseos.fnal.gov mkdir -p %s"%outDir) 
-            os.system("eos root://eoscms.cern.ch mkdir -p %s"%outDir)
-            print("Created out dir: %s"%outDir)
-            jdlFile.write("X=$(step)+1\n")
-            for sampleName, fEvt in sampleList.items():
-                if "Data" in sampleName and "_" in syst: continue
-               # if "Data" in sampleName: continue
-                if "Dilep" in decay and "Signal" in sampleName and "700" not in sampleName: continue
-               # if not "Total" in syst: continue
-               # if "Spin32" in sampleName: continue
-               # if "Spin12" in sampleName and "M800" not in sampleName: continue
-                nJob = reducedJob(fEvt[0], sampleName)
-                args =  'Arguments  = %s %s %s %s $INT(X) %i %s\n' %(year, decay, syst, sampleName, nJob, outDir)
-                args += "Queue %i\n\n"%nJob
-                nJobYear += nJob
-                nJobAll  += nJob
-                jdlFile.write(args)
-    #print "condor_submit jdl/%s"%jdlFile
-    subFile.write("condor_submit %s\n"%jdlName)
-    jdlFile.close() 
-    print("All jobs for %s = %s"%(year, nJobYear))
-subFile.close()
-print("All jobs for all years = %s"%(nJobAll))
-print("OutputDir: /eos/uscms/%s"%outNtupleDir)
+def main(argv=None):
+    spec = importlib.util.spec_from_file_location("ntuple_inputs", NTUPLE / "NtupleInputs.py")
+    config = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(config)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--years", nargs="+", choices=wf.YEARS, default=config.Years)
+    parser.add_argument("--decays", nargs="+", choices=wf.DECAYS, default=config.Decays)
+    parser.add_argument("--samples", nargs="+")
+    parser.add_argument("--systematics", nargs="+")
+    parser.add_argument("--jobs", type=int, help="Override the existing per-sample job reduction")
+    parser.add_argument("--input-json", type=Path, default=NTUPLE.parent / "Skim_NanoAOD/normalization/Run2_normalization.json")
+    parser.add_argument("--submission-dir", type=Path, default=HERE / "tmpSub")
+    parser.add_argument("--output-base", default=config.outNtupleDir)
+    parser.add_argument("--eos-host", default="root://eoscms.cern.ch")
+    parser.add_argument("--proxy", type=Path, default=Path(os.environ.get("X509_USER_PROXY", str(Path.home() / ("x509up_u" + str(os.getuid()))))))
+    parser.add_argument("--memory", type=int, default=9216)
+    parser.add_argument("--plan-only", action="store_true", help="Print job counts without building or writing anything")
+    args = parser.parse_args(argv)
+    if not re.fullmatch(r"/store/[A-Za-z0-9_./-]+", args.output_base) or ".." in Path(args.output_base).parts:
+        raise ValueError("Output base must be an EOS /store path")
+    args.eos_host = args.eos_host.rstrip("/")
+    if not re.fullmatch(r"root://[A-Za-z0-9.-]+(?::[0-9]+)?", args.eos_host):
+        raise ValueError("Invalid EOS host")
+    if args.memory < 1 or args.jobs is not None and args.jobs < 1:
+        raise ValueError("Memory/job counts must be positive")
+    samples = wf.sample_inputs(args.input_json, args.years)
+    cross_sections = wf.load(NTUPLE / "config/SampleNormalizer.json")["cross_sections_pb"]
+    selected, jobs = {}, []
+    for year in args.years:
+        selected[year] = {}
+        if args.samples:
+            missing = set(args.samples) - set(samples[year])
+            if missing:
+                raise ValueError("Unknown samples in " + year + ": " + ", ".join(sorted(missing)))
+        for sample, info in samples[year].items():
+            if args.samples and sample not in args.samples:
+                continue
+            if info["is_mc"] and sample not in cross_sections:
+                raise ValueError("No Ntuple cross section for " + sample)
+            selected[year][sample] = info
+            total = args.jobs or config.reducedJob(len(info["files"]), sample)
+            if total < 1 or total > info["selected_events"]:
+                raise ValueError("Invalid job count for " + sample)
+            for decay in args.decays:
+                allowed = config.get_syst_List(year, decay)
+                systematics = args.systematics or allowed
+                if set(systematics) - set(allowed):
+                    raise ValueError("Unsupported systematic for " + year + "/" + decay)
+                for syst in systematics:
+                    if not info["is_mc"] and syst != "JetBase":
+                        continue
+                    if decay == "Dilep" and "Signal" in sample and "700" not in sample:
+                        continue
+                    out_dir = "/".join((args.output_base.rstrip("/"), year, decay, syst))
+                    for job in range(1, total + 1):
+                        row = wf.job_record(year, decay, syst, sample, job, total, out_dir)
+                        wf.input_partition(row, info["files"])
+                        jobs.append(row)
+    if not jobs or len({job["id"] for job in jobs}) != len(jobs):
+        raise ValueError("No jobs selected, or duplicate selections")
+    print(json.dumps(dict(samples=sum(map(len, selected.values())), jobs=len(jobs),
+                          jobs_by_year={y: sum(j["year"] == y for j in jobs) for y in args.years},
+                          submission_directory=str(args.submission_dir.resolve()), eos_changes=False, submitted=False), indent=2))
+    if args.plan_only:
+        return 0
+    destination = args.submission_dir.resolve()
+    if destination.exists():
+        raise FileExistsError("Submission directory already exists; preserve its logs and choose a new --submission-dir: " + str(destination))
+    if os.environ.get("CMSSW_VERSION") != wf.CMSSW or not os.environ.get("SCRAM_ARCH"):
+        raise RuntimeError("Initialize " + wf.CMSSW + " before preparing the package")
+    # One clean build at preparation; workers run the verified binary in the same release.
+    subprocess.run(["make", "-B", "-j2"], cwd=NTUPLE, check=True)
+    configs = sorted((NTUPLE / "config").glob("*.json"))
+    assets = set()
+    for path in configs:
+        assets.update(dependencies(wf.load(path), args.years))
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "src", "interface"], cwd=NTUPLE).decode().split("\0")
+    payload = {name for name in tracked if name and Path(name).suffix in (".h", ".cc", ".cpp")}
+    payload.update(("makeNtuple", "makeNtuple.C", "Makefile", "runNtuple.py", "runLocal.sh", "workflow.py", "config/README.txt"))
+    payload.update(str(p.relative_to(NTUPLE)) for p in configs)
+    payload.update(assets)
+    for name in payload:
+        path = NTUPLE / name
+        if not path.is_file() or not path.resolve().is_relative_to(NTUPLE):
+            raise ValueError("Missing or external package dependency: " + name)
+    manifest = dict(schema_version=1, created_utc=datetime.now(timezone.utc).isoformat(),
+                    source_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=NTUPLE, text=True).strip(),
+                    runtime=dict(release=wf.CMSSW, arch=os.environ["SCRAM_ARCH"]), eos_host=args.eos_host,
+                    source_input_json=dict(path=str(args.input_json.resolve()), sha256=wf.digest(args.input_json)),
+                    normalization="Input JSON freezes file lists only; producer still reads full-sample ROOT count/sumw.",
+                    samples=selected, jobs=jobs, memory=args.memory, proxy=str(args.proxy.resolve()),
+                    payload_sha256={name: wf.digest(NTUPLE / name) for name in sorted(payload)})
+    destination.mkdir(parents=True, exist_ok=False)
+    (destination / "log").mkdir()
+    wf.save(destination / "production.json", manifest)
+    with tarfile.open(destination / "Ntuple_Skim.tar.gz", "w:gz", dereference=True) as archive:
+        for name in sorted(payload):
+            archive.add(NTUPLE / name, arcname="Ntuple_Skim/" + name)
+        archive.add(destination / "production.json", arcname="Ntuple_Skim/production.json")
+    shutil.copy2(HERE / "runMakeNtuple.sh", destination / "runMakeNtuple.sh")
+    submit = ['#!/bin/bash', 'set -e', 'cd -- "$(dirname -- "$0")"']
+    for year in args.years:
+        rows = [j for j in jobs if j["year"] == year]
+        if not rows:
+            continue
+        filename = "submitJobs_" + year + ".jdl"
+        (destination / filename).write_text(wf.jdl_text(rows, memory=args.memory, proxy=args.proxy.resolve(),
+                                                     production_sha=wf.digest(destination / "production.json")))
+        submit.append("condor_submit " + filename)
+    (destination / "condorSubmit.sh").write_text("\n".join(submit) + "\n")
+    wf.save(destination / "package.json", dict(archive_sha256=wf.digest(destination / "Ntuple_Skim.tar.gz"),
+             manifest_sha256=wf.digest(destination / "production.json"),
+             wrapper_sha256=wf.digest(destination / "runMakeNtuple.sh"), jobs=len(jobs), correction_files=len(assets)))
+    print("Prepared only; no jobs submitted and no EOS commands executed.")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as error:
+        print("ERROR: " + str(error), file=sys.stderr)
+        raise SystemExit(1)

@@ -632,3 +632,43 @@ cases deliberately verify preservation; changing it is a later physics fix.
 OPEN-O02: when diagnostic save-all input has no selected lepton, the old
 lepton four-vector can carry over from the previous event. EventObservables
 isolates this in legacyLepton_; it is not silently reset during extraction.
+
+Local and Condor workflow (2026-12-01)
+-----------------------------------
+NT027 -- Mixed or destructive production preparation
+Previous preparation rebuilt broad payloads and reused submission paths;
+old EOS cleanup code could remove a production tree if re-enabled.
+Fix: prepare a fresh local submission directory and freeze explicit jobs,
+completed skim file lists, configuration/correction files, executable and
+hashes. Refuse an existing submission directory. No EOS command runs during
+preparation; there is no EOS removal command in the new workflow. Existing
+tmpSub and EOS directories are preserved. Package only the selected-era
+production dependencies; workers use the recorded release/architecture.
+
+NT028 -- Worker failures and stale-output acceptance
+Previous shell/status handling could continue after failed commands and
+used legacy histogram/log assumptions rather than the current output contract.
+Fix: strict bootstrap plus a common local/batch runner, explicit nonzero
+failure propagation and structured phase/completion reports. Validate ROOT
+structure, branch lengths, input/output counts and cutflows before exact-file
+stage-out. Transfer only the completion report through Condor. The checker
+requires the correct production/executable and output UUID, so an older
+same-name ROOT file cannot substitute for a failed attempt. Empty selected
+outputs are allowed. Checkers prepare retries only and exclude queued/held
+jobs; reports/logs from different attempts are retained. No submission or
+EOS mutation was performed while implementing/testing these changes.
+
+NT029 -- Guard against legacy file-split rounding loss
+The existing floating-point split can omit the final file for some custom
+file/job counts (for example 15 files / 11 jobs). Preserve the C++ algorithm,
+but reject such splits during preparation and input validation. None of the
+428 current samples with the default reduction hits this edge case.
+
+Local records: local_runs/workflow_20261201/. Mocked input, producer,
+validation and transfer failures return failure without false completion;
+no transfer occurs before validation. ROOT checks accept zero selections and
+reject missing histograms, wrong counts and invalid cutflows. A packaged
+2016Post SignalSpin12_M800 replay processes 80,607 entries and saves 12,246;
+all 179 branch fingerprints, schemas, histograms and cutflows match the saved
+post-restructuring reference. The producer binary remains byte-identical.
+JSON supplies file lists only; full-sample ROOT normalization is unchanged.

@@ -1,0 +1,46 @@
+Ntuple local and Condor workflow
+===============================
+Branch: revamp
+Scope: Ntuple_Skim production wrappers, packaging and job checks.
+
+One procedural Python runner now owns local/batch job execution, failure
+reports and output validation. Two small shell wrappers handle environment
+setup. Shared input/job/ROOT checks avoid duplicating those rules. No C++
+classes or physics algorithms are changed in this step.
+
+Preparation uses completed skim JSON file lists and the existing NtupleInputs
+year, decay, systematic and job-reduction settings. It freezes explicit jobs,
+configuration/corrections, executable, release/architecture and content hashes
+in a fresh local directory. Only required production dependencies enter the
+archive. Workers execute the verified binary rather than rebuilding at every
+job. Existing submission directories/logs are preserved.
+
+Processing and ROOT validation must succeed before a worker copies its exact
+output filename. Failures remain failures and have structured reports. The
+checker validates production identity, bookkeeping, branches and output UUID,
+checks unresolved jobs in parallel, preserves attempt logs and prepares manual
+retry files. Queued/held jobs are excluded from duplicate retries. There are
+no EOS deletion commands and no automatic submission/resubmission commands.
+
+The normalization JSON freezes input lists only. Full-sample ROOT generator
+sums and event normalization, physics selections, corrections and output
+contract remain unchanged. An existing floating-point file-split edge case
+is rejected by preparation rather than changing the C++ algorithm. Bug and
+workflow details are recorded as NT027--NT029 in Ntuple_Skim/fixed_bug.txt.
+
+Validation: a packaged 2016Post SignalSpin12_M800 local run processed 80,607
+skim events and saved 12,246 ntuple events. All 179 output branches, histograms,
+cutflows and schemas match the saved post-restructuring reference. The core
+executable hash is unchanged. Focused mocked failure/stale-output tests and
+real ROOT completeness checks passed. Full Run 2 planning covered 428 samples
+and 13,929 jobs without submitting them. No Condor jobs were submitted and
+no EOS files or directories were modified during this step. Actual scheduler
+execution and EOS stage-out remain for a later authorized batch test.
+
+Updated the repository ntuple instructions and added Ntuple_Skim/README.md
+with CMSSW/proxy setup, completed skim JSON inputs, local/dry-run examples,
+all-era planning/preparation, output/report locations, manual submission and
+status/retry commands. Configuration documentation now points to this workflow.
+
+Usage: Ntuple_Skim/README.md and Ntuple_Skim/condor/README.txt.
+Local validation records: Ntuple_Skim/local_runs/workflow_20261201/ (untracked).

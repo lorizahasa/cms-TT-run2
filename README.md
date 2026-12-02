@@ -39,23 +39,41 @@ If the jobs are failing multiple times, run them locally
 * source condor/tmpSub/localResubmitJobs.sh
 
 
-## To produce Ntuple from Skim files 
-* cd Ntuple_Skim 
-* make clean
-* make
-* cd sample
-* python getFiles.py
-* cd ..
-* source sample/FilesSkim_cff.sh
-* ./makeNtuple Semilep 2017 DYjetsM50__JetBase 1of10 . $DYjetsM50_FileList_2017
+## To produce ntuples from skim files on `revamp`
 
-POG json: /cvmfs/cms.cern.ch/rsync/cms-nanoAOD/jsonpog-integration/POG
-* correction summary weight/JME/2018_UL/jmar.json
+Use CMSSW_14_1_0_pre4 for the restructured ntuple code. From its `src/`
+directory, initialize the environment and enter the ntuple directory:
 
-### To produce multiple Ntuple from Skim files
-* cd condor 
-* voms-proxy-init -voms cms
-Follow the same instruction as we have for producing multiple skim files
+```bash
+source /cvmfs/cms.cern.ch/cmsset_default.sh
+eval "$(scram runtime -sh)"
+cd cms-TT-run2/Ntuple_Skim
+```
+
+The input file lists come from a completed skim normalization JSON, by default
+`Skim_NanoAOD/normalization/Run2_normalization.json` relative to the repository.
+Generate it using the [skim finalization instructions](Skim_NanoAOD/condor/README.md),
+or supply another completed export with `--input-json`.
+
+Run one sample locally, keeping the output locally:
+
+```bash
+bash runLocal.sh 2016Post Semilep JetBase SignalSpin12_M800 1 1 ./local_output
+```
+
+The arguments are `YEAR DECAY SYSTEMATIC SAMPLE JOB TOTAL OUTPUT_DIR`.
+The wrapper builds the executable, processes the job and validates its ROOT
+output. Add `--dry-run` to inspect the command without processing.
+
+Prepare Condor files in a fresh local directory:
+
+```bash
+python3 condor/createJdlFiles.py --years 2016Post --samples SignalSpin12_M800 --systematics JetBase --submission-dir condor/production_example
+```
+
+Preparation does not submit jobs or change EOS. See the
+[ntuple run instructions](Ntuple_Skim/README.md) for proxy setup, all-era
+production, manual submission, output locations and status/retry checks.
 
 
 ## Cutbased analysis on the Ntuple

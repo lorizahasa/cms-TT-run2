@@ -187,7 +187,8 @@ files actually used here retain their existing names and contents):
 https://indico.cern.ch/event/1146225/contributions/4835158/attachments/2429997/4160813/HLTSFsWprime%20.pdf
 
 Classes throw contextual errors. main catches them and returns failure.
-Other legacy error paths and the Condor workflow still need their own updates.
+The local/Condor runner propagates failures and validates completed outputs;
+see ../README.md and ../condor/README.txt for production commands and reports.
 Use fixed_bug.txt for behavior-changing fixes and their measured effects.
 
 EventSelector evaluates channel preselection from already selected objects;
@@ -291,9 +292,9 @@ EventTree now reports failed payload reads and returns ROOT's byte count from
 GetEntry, instead of the unrelated total number of tree entries.
 
 Legacy PSWeight[4] backing storage is deliberately not reset or synthesized
-when nPSWeight == 4. Its physics correction remains OPEN-W02. Cross-object
-matching-index checks and legacy photon classification/output organization
-remain later work; these readers do not change the corresponding algorithms.
+when nPSWeight == 4. Its physics correction remains OPEN-W02. EventObservables
+now owns photon classification and checks its match/ancestry indices, as
+described below; the generator readers retain the original algorithms.
 
 NtupleRecord is plain storage for the 179 possible output fields and their
 original types/defaults. Its C++ member names do not define the ROOT interface:
@@ -326,5 +327,5 @@ where N is the selected-jet count; diagnostic events with no selected lepton
 can reuse the last lepton four-vector. They are logged under OPEN-O for the
 later physics pass. Lepton loop order, mass/ST arithmetic, Float_t rounding,
 photon classification and failed-reconstruction sentinels remain unchanged.
-No local-run wrapper, Condor configuration or submission workflow was updated
-as part of this output extraction.
+The local/Condor workflow is maintained separately from the output classes;
+see ../README.md for the common runner and frozen production packaging.
